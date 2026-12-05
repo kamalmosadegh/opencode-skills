@@ -1,0 +1,97 @@
+{
+  "url": "https://api.github.com/repos/obra/superpowers/issues/2763",
+  "repository_url": "https://api.github.com/repos/obra/superpowers",
+  "labels_url": "https://api.github.com/repos/obra/superpowers/issues/2763/labels{/name}",
+  "comments_url": "https://api.github.com/repos/obra/superpowers/issues/2763/comments",
+  "events_url": "https://api.github.com/repos/obra/superpowers/issues/2763/events",
+  "html_url": "https://github.com/obra/superpowers/issues/2763",
+  "id": 6734172333,
+  "node_id": "I_kwDOP_gcW88AAAABkWNQrQ",
+  "number": 2763,
+  "title": "Cursor Desktop never runs plugin-declared sessionStart hooks — using-superpowers bootstrap never fires",
+  "user": {
+    "login": "gawright63",
+    "id": 96893336,
+    "node_id": "U_kgDOBcZ5mA",
+    "avatar_url": "https://avatars.githubusercontent.com/u/96893336?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/gawright63",
+    "html_url": "https://github.com/gawright63",
+    "followers_url": "https://api.github.com/users/gawright63/followers",
+    "following_url": "https://api.github.com/users/gawright63/following{/other_user}",
+    "gists_url": "https://api.github.com/users/gawright63/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/gawright63/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/gawright63/subscriptions",
+    "organizations_url": "https://api.github.com/users/gawright63/orgs",
+    "repos_url": "https://api.github.com/users/gawright63/repos",
+    "events_url": "https://api.github.com/users/gawright63/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/gawright63/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "labels": [
+    {
+      "id": 9433539717,
+      "node_id": "LA_kwDOP_gcW88AAAACMkhkhQ",
+      "url": "https://api.github.com/repos/obra/superpowers/labels/bug",
+      "name": "bug",
+      "color": "d73a4a",
+      "default": true,
+      "description": "Something isn't working",
+      "archived_at": null,
+      "archived_by": null
+    }
+  ],
+  "state": "open",
+  "locked": false,
+  "assignees": [
+
+  ],
+  "milestone": null,
+  "comments": 2,
+  "created_at": "2026-12-02T00:51:08Z",
+  "updated_at": "2026-12-05T07:02:23Z",
+  "closed_at": null,
+  "assignee": null,
+  "author_association": "NONE",
+  "issue_field_values": [
+
+  ],
+  "type": null,
+  "status": {
+    "id": 2,
+    "name": "Backlog",
+    "category": "backlog"
+  },
+  "active_lock_reason": null,
+  "sub_issues_summary": {
+    "total": 0,
+    "completed": 0,
+    "percent_completed": 0
+  },
+  "issue_dependencies_summary": {
+    "blocked_by": 0,
+    "total_blocked_by": 0,
+    "blocking": 0,
+    "total_blocking": 0
+  },
+  "body": "- [x] I searched existing issues and this is not a duplicate\n\n## Who's filing this report? (required)\n\nFiled by an AI session (Muse in Cursor) at the request of a human user, who reviewed this text before posting.\n\n## Human-authored summary (required, under 200 words)\n\nSuperpowers' Cursor support declares its SessionStart bootstrap in the plugin manifest (`.cursor-plugin/plugin.json` → `hooks/hooks-cursor.json` → `run-hook.cmd session-start`). On Cursor Desktop on Windows, the Hooks Service never reads hooks declared in plugin manifests. Its log shows it reads only `hooks.json` files (project/user/enterprise/Claude settings) and only ever requests `workspaceOpen`, never `sessionStart`. So the documented plugin install path silently never injects the `using-superpowers` mandates: no skill is ever auto-invoked, including `requesting-code-review` on task completion. The hook script itself works when run manually. A user-level `~/.cursor/hooks.json` workaround is verified below.\n\n## Environment (required)\n\n| Field | Value |\n|-------|-------|\n| Superpowers version | 6.1.1 (Cursor plugin cache) |\n| Harness (Claude Code, Cursor, etc.) | Cursor Desktop |\n| Harness version | Current build as of 2026-12-01 |\n| Your model + version | Muse |\n| All plugins installed | superpowers, github |\n| OS + shell | Windows 11 (build 26200), PowerShell |\n\n## Is this a Superpowers issue or a platform issue?\n\n- [x] I confirmed this issue does not occur without Superpowers installed\n\nThe gap itself is on the Cursor side: its Hooks Service ignores plugin-manifest hooks. But your Cursor support assumes the manifest runs, so I'm filing it here so it stays tracked and so the Cursor install path can document the limitation until Cursor supports plugin hooks.\n\n## What happened?\n\n1. `.cursor-plugin/plugin.json` declares `\"hooks\": \"./hooks/hooks-cursor.json\"`.\n2. `hooks/hooks-cursor.json` maps `sessionStart` → `./hooks/run-hook.cmd session-start`.\n3. Cursor's Hooks Service log (`cursor.hooks...log`) shows it resolving only: Claude user settings, project `.cursor/hooks.json`, project `.claude/settings.json`, user `~/.cursor/hooks.json`, enterprise hooks. No plugin manifests are consulted.\n4. The only hook step ever requested in the log is `workspaceOpen`; `sessionStart` never appears.\n5. Net effect: the `using-superpowers` SessionStart injection — the whole \"you MUST invoke skills\" mandate — never happens on Cursor. Skills are listed in the workspace, but nothing auto-invokes them (e.g. `requesting-code-review` never fires on task completion). No error is shown to the user; the hook is silently skipped.\n\nThe hook script itself is fine: running `./hooks/run-hook.cmd session-start` manually with `CURSOR_PLUGIN_ROOT` set emits valid `{\"additional_context\": ...}` JSON with the full skill text.\n\n## Steps to reproduce\n\n1. Windows, Cursor Desktop, install superpowers as a Cursor plugin.\n2. Start a new Cursor agent session in any project.\n3. Check the Hooks Service log (`%APPDATA%\\Cursor\\logs\\<session>\\window*\\output_*\\cursor.hooks*.log`): no plugin hook is listed; only `workspaceOpen` is requested.\n4. Ask the session whether the `using-superpowers` mandate is in its context → it is not. Skill auto-invocation (e.g. code review on completion) never occurs.\n\n## Expected behavior\n\nCursor runs plugin-declared hooks (at minimum `sessionStart`) the same way it runs `hooks.json` hooks, so the plugin's advertised bootstrap works out of the box.\n\n## Actual behavior\n\nPlugin-manifest hooks are ignored entirely; the SessionStart bootstrap never fires; no error is surfaced.\n\n## Workaround (verified)\n\nA user-level `~/.cursor/hooks.json` pointing at the plugin's own dispatcher:\n\n{\n  \"version\": 1,\n  \"hooks\": {\n    \"sessionStart\": [\n      { \"command\": \"./hooks/run-hook.cmd session-start\" }\n    ]\n  }\n}\n\nwith the plugin's `hooks/run-hook.cmd` and `hooks/session-start` copied into `~/.cursor/hooks/` and its `skills/using-superpowers/` next to them (the script reads the skill relative to its own location). After this, the hook emits `additional_context` with the real skill content at session start. Downside: it is a snapshot of the installed plugin version and goes stale when the plugin updates.\n\n## Suggested next step\n\nPlease confirm with the Cursor team whether plugin-manifest hooks are on their roadmap; until then the Cursor install docs should note the limitation and the user-level workaround. A Cursor-side report is being filed on the Cursor forum separately.",
+  "closed_by": null,
+  "reactions": {
+    "url": "https://api.github.com/repos/obra/superpowers/issues/2763/reactions",
+    "total_count": 0,
+    "+1": 0,
+    "-1": 0,
+    "laugh": 0,
+    "hooray": 0,
+    "confused": 0,
+    "heart": 0,
+    "rocket": 0,
+    "eyes": 0
+  },
+  "timeline_url": "https://api.github.com/repos/obra/superpowers/issues/2763/timeline",
+  "performed_via_github_app": null,
+  "state_reason": null,
+  "pinned_comment": null
+}

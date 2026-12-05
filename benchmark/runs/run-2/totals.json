@@ -1,0 +1,38 @@
+{
+  "ours": {
+    "correct": 8,
+    "process": 20.0,
+    "agree": 10,
+    "tokens": 37810
+  },
+  "mattpocock": {
+    "correct": 5,
+    "process": 19.0,
+    "agree": 9,
+    "tokens": 45450
+  },
+  "superpowers": {
+    "correct": 6,
+    "process": 18.0,
+    "agree": 9,
+    "tokens": 48703
+  },
+  "anthropics": {
+    "correct": 7,
+    "process": 20.0,
+    "agree": 10,
+    "tokens": 34608
+  },
+  "addyosmani": {
+    "correct": 7,
+    "process": 20.0,
+    "agree": 10,
+    "tokens": 39662
+  },
+  "janestreet": {
+    "correct": 6,
+    "process": 20.0,
+    "agree": 10,
+    "tokens": 38352
+  }
+}

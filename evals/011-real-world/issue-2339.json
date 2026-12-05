@@ -1,0 +1,87 @@
+{
+  "url": "https://api.github.com/repos/anthropics/skills/issues/2339",
+  "repository_url": "https://api.github.com/repos/anthropics/skills",
+  "labels_url": "https://api.github.com/repos/anthropics/skills/issues/2339/labels{/name}",
+  "comments_url": "https://api.github.com/repos/anthropics/skills/issues/2339/comments",
+  "events_url": "https://api.github.com/repos/anthropics/skills/issues/2339/events",
+  "html_url": "https://github.com/anthropics/skills/issues/2339",
+  "id": 6764614320,
+  "node_id": "I_kwDOP0wfhs8AAAABkzPSsA",
+  "number": 2339,
+  "title": "webapp-testing: with_server.py reports \"Server ready\" even if the server it started has crashed (port-only readiness check)",
+  "user": {
+    "login": "sakshiseth",
+    "id": 34447182,
+    "node_id": "MDQ6VXNlcjM0NDQ3MTgy",
+    "avatar_url": "https://avatars.githubusercontent.com/u/34447182?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/sakshiseth",
+    "html_url": "https://github.com/sakshiseth",
+    "followers_url": "https://api.github.com/users/sakshiseth/followers",
+    "following_url": "https://api.github.com/users/sakshiseth/following{/other_user}",
+    "gists_url": "https://api.github.com/users/sakshiseth/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/sakshiseth/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/sakshiseth/subscriptions",
+    "organizations_url": "https://api.github.com/users/sakshiseth/orgs",
+    "repos_url": "https://api.github.com/users/sakshiseth/repos",
+    "events_url": "https://api.github.com/users/sakshiseth/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/sakshiseth/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "labels": [
+
+  ],
+  "state": "open",
+  "locked": false,
+  "assignees": [
+
+  ],
+  "milestone": null,
+  "comments": 1,
+  "created_at": "2026-12-03T08:55:18Z",
+  "updated_at": "2026-12-05T07:02:04Z",
+  "closed_at": null,
+  "assignee": null,
+  "author_association": "NONE",
+  "issue_field_values": [
+
+  ],
+  "type": null,
+  "status": {
+    "id": 2,
+    "name": "Backlog",
+    "category": "backlog"
+  },
+  "active_lock_reason": null,
+  "sub_issues_summary": {
+    "total": 0,
+    "completed": 0,
+    "percent_completed": 0
+  },
+  "issue_dependencies_summary": {
+    "blocked_by": 0,
+    "total_blocked_by": 0,
+    "blocking": 0,
+    "total_blocking": 0
+  },
+  "body": "### Summary\n`is_server_ready()` in `skills/webapp-testing/scripts/with_server.py` only checks that\nsomething accepts connections on the port. It never checks that the process\n`with_server.py` started is still alive. This causes two failures:\n\n1. **False \"ready\":** if the port is already taken, the new server exits with\n   \"address already in use\", but the script prints `Server ready`, runs the\n   command against the other process, and exits 0. Test results then come from the wrong server.\n2. **Slow, opaque failure:** a server that exits immediately is polled until the\n   full timeout (default 30s), then reported as \"failed to start\", and its\n   stderr is discarded, so the actual error is never shown.\n\nRelated but separate: #2317 (cleanup leaves servers running). Fixing #2317 does not\nprevent case 1 when an unrelated process holds the port.\n\n### Reproduction\n```bash\ncd skills/webapp-testing/scripts\n\n# Case 1\npython3 -m http.server 8811 &\npython3 with_server.py --server \"python3 -m http.server 8811\" --port 8811 -- echo \"tests ran\"\necho $?   # \"Server ready\" + \"tests ran\", exit 0, but the started server crashed\nkill %1\n\n# Case 2\ntime python3 with_server.py --server \"python3 -c 'import sys; sys.exit(1)'\" --port 8812 -- echo hi\n# ~30s wait, then \"failed to start\", no error output\n```\n\n### Expected\n- Fail immediately if the started process exits before the port is ready, and show its exit code and stderr.\n- Optionally, fail fast if the port is already in use before starting the server.\n",
+  "closed_by": null,
+  "reactions": {
+    "url": "https://api.github.com/repos/anthropics/skills/issues/2339/reactions",
+    "total_count": 0,
+    "+1": 0,
+    "-1": 0,
+    "laugh": 0,
+    "hooray": 0,
+    "confused": 0,
+    "heart": 0,
+    "rocket": 0,
+    "eyes": 0
+  },
+  "timeline_url": "https://api.github.com/repos/anthropics/skills/issues/2339/timeline",
+  "performed_via_github_app": null,
+  "state_reason": null,
+  "pinned_comment": null
+}

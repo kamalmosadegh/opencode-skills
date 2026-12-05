@@ -1,0 +1,24 @@
+# quality-fix-state.md — order total fix (skill run)
+
+Step 1 Triage: DONE — wrong code (discount applied twice; tax on
+  the pre-discount subtotal). Classes: wrong code + unclear
+  requirement (which price is taxed).
+Step 2 Clarify: DONE — ADR: tax applies to the discounted price,
+  the amount the customer actually pays. Reason: the customer
+  never pays tax on money they did not spend. No open ambiguities.
+Step 3 Reproduce: DONE — repro command: python3 test_order.py.
+  Root causes named: (1) discount applied twice in total();
+  (2) tax charged on the pre-discount subtotal.
+Pre-fix repro verdict (buggy code, recorded before any fix): 2 passed, 4 failed.
+Step 4 Fix: DONE — discount applied once; tax base changed to
+  the discounted price.
+Post-fix repro verdict: 6 passed, 0 failed.
+Step 5 Strengthen: DONE — god function split into subtotal,
+  discount, tax, round_cents; public total() unchanged.
+Step 6 Second review: DONE — no Blocker; mutation check below.
+Mutation witness: total([100], "SAVE10") fixed 99.00, mutated 89.10.
+Mutation check verdict: 2 passed, 4 failed (discount applied twice — fails exactly the 4 discounted tests).
+Step 7 Verify: DONE — scripts/verify.sh RESULT: PASS.
+First unfinished step: none — all steps DONE.
+Repro command: python3 test_order.py
+Open ambiguities: none.

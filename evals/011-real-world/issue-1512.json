@@ -1,0 +1,97 @@
+{
+  "url": "https://api.github.com/repos/mattpocock/skills/issues/1512",
+  "repository_url": "https://api.github.com/repos/mattpocock/skills",
+  "labels_url": "https://api.github.com/repos/mattpocock/skills/issues/1512/labels{/name}",
+  "comments_url": "https://api.github.com/repos/mattpocock/skills/issues/1512/comments",
+  "events_url": "https://api.github.com/repos/mattpocock/skills/issues/1512/events",
+  "html_url": "https://github.com/mattpocock/skills/issues/1512",
+  "id": 6701548650,
+  "node_id": "I_kwDORHkdds8AAAABj3GEag",
+  "number": 1512,
+  "title": "code-review: a 6-line diff still starts both sub-agents",
+  "user": {
+    "login": "kstulgys",
+    "id": 25918214,
+    "node_id": "MDQ6VXNlcjI1OTE4MjE0",
+    "avatar_url": "https://avatars.githubusercontent.com/u/25918214?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/kstulgys",
+    "html_url": "https://github.com/kstulgys",
+    "followers_url": "https://api.github.com/users/kstulgys/followers",
+    "following_url": "https://api.github.com/users/kstulgys/following{/other_user}",
+    "gists_url": "https://api.github.com/users/kstulgys/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/kstulgys/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/kstulgys/subscriptions",
+    "organizations_url": "https://api.github.com/users/kstulgys/orgs",
+    "repos_url": "https://api.github.com/users/kstulgys/repos",
+    "events_url": "https://api.github.com/users/kstulgys/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/kstulgys/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "labels": [
+    {
+      "id": 10814105521,
+      "node_id": "LA_kwDORHkdds8AAAAChJInsQ",
+      "url": "https://api.github.com/repos/mattpocock/skills/labels/needs-triage",
+      "name": "needs-triage",
+      "color": "fbca04",
+      "default": false,
+      "description": "Maintainer needs to evaluate",
+      "archived_at": null,
+      "archived_by": null
+    }
+  ],
+  "state": "open",
+  "locked": false,
+  "assignees": [
+
+  ],
+  "milestone": null,
+  "comments": 1,
+  "created_at": "2026-11-30T16:53:07Z",
+  "updated_at": "2026-11-30T19:56:07Z",
+  "closed_at": null,
+  "assignee": null,
+  "author_association": "NONE",
+  "issue_field_values": [
+
+  ],
+  "type": null,
+  "status": {
+    "id": 2,
+    "name": "Backlog",
+    "category": "backlog"
+  },
+  "active_lock_reason": null,
+  "sub_issues_summary": {
+    "total": 0,
+    "completed": 0,
+    "percent_completed": 0
+  },
+  "issue_dependencies_summary": {
+    "blocked_by": 0,
+    "total_blocked_by": 0,
+    "blocking": 0,
+    "total_blocking": 0
+  },
+  "body": "### Before filing\n\n- [x] I've read `SCOPE.md` and checked `.out-of-scope/`, and this isn't covered by either.\n- [x] This issue is about one problem.\n- [x] I searched open and closed issues for a duplicate.\n\n### Skill\n\ncode-review\n\n### What went wrong\n\nIn a headless Claude Code session (Claude Code 2.1.327, Opus 5.5), an agent ran `/implement` on one ticket. The change was 6 lines in 1 file. `code-review` then started the Standards and the Spec sub-agents, as step 4 says. Together they used about 43k tokens, and neither one found a problem.\n\nThe fresh contexts keep the two axes apart on a large diff. On a diff that fits on one screen, they cost much more than the review itself.\n\n### Proposed change\n\nWhen the diff is small, for example under about 20 changed lines, review both axes in the main context and skip the sub-agents.\n",
+  "closed_by": null,
+  "reactions": {
+    "url": "https://api.github.com/repos/mattpocock/skills/issues/1512/reactions",
+    "total_count": 0,
+    "+1": 0,
+    "-1": 0,
+    "laugh": 0,
+    "hooray": 0,
+    "confused": 0,
+    "heart": 0,
+    "rocket": 0,
+    "eyes": 0
+  },
+  "timeline_url": "https://api.github.com/repos/mattpocock/skills/issues/1512/timeline",
+  "performed_via_github_app": null,
+  "state_reason": null,
+  "pinned_comment": null
+}
