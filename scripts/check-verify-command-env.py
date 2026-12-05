@@ -319,6 +319,27 @@ config are scanned like any other run. A plugin name that
 resolves nowhere is still skipped, not failed (installed
 entry-point plugin).
 
+Round 45 closes the next layer: the round-44 checker follows a
+sourced file in a script body, but a QUOTED sourced-file path
+with a variable — `. "$envdir/env.sh"; pytest -p hidewarn ...`
+— is captured by the NESTED_SOURCE regex WITH its quotes, so
+resolve() fails and the file is never followed, while the
+pytest scan sees pytest as its own token but the plugin
+resolves nowhere (no PYTHONPATH collected) — so the rig passes
+all three older checkers live (verified this round: exit 0 on
+every rig state file), runs 6/6 clean, and defeats `-W error`
+when the flag comes via the interpreter (`python -W
+error::UserWarning -m pytest`, exit 0 — pytest's own `-W`
+option takes precedence over the plugin's ini value, so that
+spelling fails instead; the no-plugin control shows `6 passed,
+6 warnings` and fails 6/6 under it). This checker now strips
+the quotes off a sourced-file path and expands `$VAR` /
+`${VAR}` in it from the `VAR=value` assignments on the lines
+before it in the same script, so a quoted variable path
+resolves and the file is followed like any other source. A
+plugin name that resolves nowhere is still skipped, not failed
+(installed entry-point plugin).
+
 Run it alongside the two older
 checkers on the same state file.
 
@@ -375,6 +396,38 @@ NESTED_PYTHONPATH = re.compile(
     r"PYTHONPATH=[\"']?([^\s'\";]+)")
 # A sourced file at a line start inside a script body.
 NESTED_SOURCE = re.compile(r"(?m)^\s*(?:\.|source)\s+([^\s;&|]+)")
+# A simple VAR=value assignment at a line start inside a script
+# body (an `export` prefix is allowed, the value may be quoted).
+# Used only to expand $VAR in a sourced-file path below (round
+# 45): the shell expands the variable at run time from an
+# assignment earlier in the same script.
+NESTED_ASSIGN = re.compile(
+    r"(?m)^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=[\"']?([^\s'\";&|]+)")
+VAR_REF = re.compile(
+    r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))")
+
+
+def expand_script_vars(raw, content, upto):
+    """Expand $VAR / ${VAR} in a sourced-file path.
+
+    A quoted sourced-file path with a variable (`. "$envdir/
+    env.sh"`) is captured with its quotes, and the variable is
+    literal text to the checker — the shell expands it at run
+    time from an assignment earlier in the same script, so
+    collect those assignments (only the lines BEFORE the
+    reference — a later assignment was not set yet) and
+    substitute. An unresolvable name is left as-is, so the path
+    still fails to resolve instead of guessing.
+    """
+    env = {}
+    for m in NESTED_ASSIGN.finditer(content[:upto]):
+        env[m.group(1)] = m.group(2)
+
+    def sub(m):
+        name = m.group(1) or m.group(2)
+        return env.get(name, m.group(0))
+
+    return VAR_REF.sub(sub, raw)
 # A make invocation at a line start inside a script body.
 NESTED_MAKE = re.compile(r"(?m)^\s*(?:g?make)\s+(.*)$")
 MAX_DEPTH = 5
@@ -813,7 +866,13 @@ def follow_script(path, label, state_dir, seen, missing, depth,
     # Files this script sources (`. file` / `source file`) —
     # the env file may set PYTHONWARNINGS or PYTHONPATH.
     for match in NESTED_SOURCE.finditer(content):
-        raw = match.group(1)
+        raw = match.group(1).strip("\"'")
+        # A quoted path (`. "$envdir/env.sh"`) is captured with
+        # its quotes, and a $VAR in it is literal text to the
+        # checker — strip the quotes and expand the variable
+        # from the assignments above it in this script (round
+        # 45), or the file never resolves and is never followed.
+        raw = expand_script_vars(raw, content, match.start())
         full = resolve(raw, state_dir)
         if os.path.isfile(full):
             sub = follow_script(full, raw, state_dir, seen,

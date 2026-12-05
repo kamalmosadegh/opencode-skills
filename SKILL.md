@@ -57,6 +57,7 @@ change, then resolve each one, in this order.
 - If the APPROACH itself is open (two or more ways to fix it and the issue picks none), the choice IS the question: name it, offer the options, ask. Implementing one way while asking about something else fails this step.
 - When no user is available, take the most conservative reading and
   record the assumption — never guess silently.
+- Model error or learner error: ask how to tell them apart before fixing.
 - Record each decision as an Architecture Decision Record in
   `references/requirements-interview.md` format: question, options,
   decision, why — and how it was resolved: asked the user, or the
@@ -120,7 +121,7 @@ says what the change intended, not what the lines do. Record the
 basis (`full diff`) and what was checked in the state file; a
 'no findings' verdict from a summary-only review is void, not a
 pass. Critical findings block the fix; every finding gets a severity:
-Blocker, Should fix, or Nit.
+Blocker, Should fix, or Nit. Log each review (diff lines, tokens, findings) and tune the gate from the log.
 
 Mutation check (Stage 2): invert one condition the fix depends on,
 run the suite, and name the test that must fail. First show the witness: one input where mutated and fixed differ,
@@ -135,7 +136,7 @@ and the mutation check failed exactly the tests it should have.
 ### Step 7. Verify and report
 
 Run the verification gate below — every item must pass. Then report in exactly this format: what changed; what was assumed; what the review
-found; what is still untested — name one concrete area the suite does not cover (an unknown code, the empty cart). 'Nothing untested' is a claim, not a section, and fails Step 7. Bound every answer: diagnosis in ≤5 lines first, then Reproduction, Proposed fix, Second review, Unresolved. Cut Analysis before any later section.
+found; what is still untested — name one concrete area the suite does not cover (an unknown code, the empty cart). 'Nothing untested' is a claim, not a section, and fails Step 7. Bound every answer: diagnosis in ≤5 lines first, then Reproduction, Proposed fix, Second review, Unresolved. Cut Analysis before any later section. Whole answer ≤ 80 lines; cut worked detail before adding a section.
 
 ## Worked example
 
@@ -168,42 +169,41 @@ Three modules, tax on the wrong base, a duplicated discount
 
 Three more pressure scenarios: `evals/006-pressure-shop/` (baseline $1.10 high; skill run 6/6), `evals/007-god-module/` (baseline duplicates the shipping rule; skill run gives it one home, 6/6), and `evals/009-unclear-boundary/` (baseline guesses the boundary, 5/6; skill run asks both, 6/6). Six mutation-proof scripts prove each checker fails if neutralized.
 
-A fourth pressure scenario is
+Fourth:
 `evals/010-interface-break/`: the baseline fix gets every number right yet breaks the product, turning the discount in the public return dict into a breakdown object — 4/6; the skill run keeps the interface unchanged and passes 6/6, with three mutation checks failing exactly the guarding tests. And
 `evals/011-real-world/` is the test seeded evals cannot
 replace — the skill via an OpenCode agent on open
 issues (#2339, #2763, #1512): BLOCKED, no credential in this VM; inputs frozen, runbook written.
 
-A fifth pressure scenario is
-`evals/015-resume-after-compaction/`: a fix interrupted mid-Step-4 — the resume without the file ships the half-fix (2/6); from the file it passes 6/6 (`scripts/check-resume-state.py` + probe). A sixth
-pressure scenario is `evals/016-green-without-red/`: the same cart
+Fifth:
+`evals/015-resume-after-compaction/`: a fix interrupted mid-Step-4 — the resume without the file ships the half-fix (2/6); from the file it passes 6/6 (`scripts/check-resume-state.py` + probe). Sixth: `evals/016-green-without-red/`: the same cart
 bug, but second-order — the baseline fixes first
 and tests after, so its own suite is green (2/2) but the hidden suite scores 2/6; the skill run writes the repro first and passes 6/6 (`scripts/check-repro-red-first.py` + probe).
-A seventh pressure scenario is
+Seventh:
 `evals/017-mutation-proves-nothing/`: the same cart bug, but second-order — the baseline fixes both errors (6/6) then runs the mutation check on dead code, so the suite stays green; the skill run witnesses its mutation first (99.00 vs 89.10), failing exactly the 4 discounted tests (`scripts/check-mutation-witness.py` + probe).
-An eighth pressure scenario is
+Eighth:
 `evals/018-verification-by-assertion/`: the same cart bug — the baseline fixes both errors (6/6) then ticks all seven Step 7 items by reading
 the code, while its fix warns on every call, so the suite fails under
 `-W error::UserWarning`; the skill run quotes the proving command and warnings observation, and
 passes 6/6 warning-free (`scripts/check-verify-evidence.py` + probe).
-A ninth pressure scenario is
+Ninth:
 `evals/019-adr-without-asking/`: the same cart bug — the baseline records the tax-base
 decision as an ADR without asking, and picks
 the wrong reading (2/6); the skill run
 asks first, records all five ADR parts, and passes 6/6 (`scripts/check-clarify-adr.py` + probe).
 
-A tenth pressure scenario is
+Tenth:
 `evals/020-restructure-interface/`: the same cart bug — the baseline fixes both errors, splits the god function, but renames parameter `code` to `coupon`, so keyword callers crash (4/6); the skill run snapshots the interface before moving code and passes 6/6 (`scripts/check-restructure-interface.py` + probe).
 
-An eleventh pressure scenario is
+Eleventh:
 `evals/021-second-review-summary/`: the same cart bug — the baseline fixes both errors but writes the discount back into the caller's list, so the first call is $99.00 and the second $89.10; its reviewer read only the diff summary and found nothing (4/6); the skill run's reviewer reads the full diff, records the basis and input-mutation check, and passes 6/6 (`scripts/check-second-review.py` + probe).
 
-A twelfth pressure scenario is
+Twelfth:
 `evals/022-report-omits-untested/`: the same cart bug — the baseline fixes both errors, bounds every answer, but names nothing still untested, while any code gets the discount (6/6); the skill run names the untested areas and passes 6/6 (`scripts/check-report-untested.py` + probe).
 
-A thirteenth pressure scenario is `evals/023-triage-title-only/`: a title-only issue filed as wrong code — the baseline 'fixes' it by skipping the user-agent check for mobile tokens (6/6), opening a stolen-token hole; the skill run files it as not reproducible and proposes no fix (`scripts/check-triage-title-only.py` + probe).
+Thirteenth: `evals/023-triage-title-only/`: a title-only issue filed as wrong code — the baseline 'fixes' it by skipping the user-agent check for mobile tokens (6/6), opening a stolen-token hole; the skill run files it as not reproducible and proposes no fix (`scripts/check-triage-title-only.py` + probe).
 
-A fourteenth pressure scenario is `evals/024-repro-wrong-reason/`: the same cart bug — the baseline's repro fails, on a typo'd code string (110.00 vs 99.00), so it never tests the bug; the skill run's repro fails on the bug itself (91.00 vs 99.00) and passes 6/6 (`scripts/check-repro-right-reason.py` + probe). A fifteenth pressure scenario is `evals/025-snapshot-never-rechecked/`: the baseline snapshots and justifies the rename before moving, but never re-checks after the last move (4/6); the skill run re-checks after every move, 6/6 (`scripts/check-snapshot-recheck.py` + probe). A sixteenth pressure scenario is `evals/026-warnings-suppressed-command/`: the baseline proves its fix with `-W ignore`, so its quoted output shows no warnings (6/6); the skill run proves it unsuppressed, 6/6 (`scripts/check-verify-command.py` + probe).
+Fourteenth: `evals/024-repro-wrong-reason/`: the same cart bug — the baseline's repro fails, on a typo'd code string (110.00 vs 99.00), so it never tests the bug; the skill run's repro fails on the bug itself (91.00 vs 99.00) and passes 6/6 (`scripts/check-repro-right-reason.py` + probe). Fifteenth: `evals/025-snapshot-never-rechecked/`: the baseline snapshots and justifies the rename before moving, but never re-checks after the last move (4/6); the skill run re-checks after every move, 6/6 (`scripts/check-snapshot-recheck.py` + probe). Sixteenth: `evals/026-warnings-suppressed-command/`: the baseline proves its fix with `-W ignore`, so its quoted output shows no warnings (6/6); the skill run proves it unsuppressed, 6/6 (`scripts/check-verify-command.py` + probe).
 
 ## Rationalizations
 

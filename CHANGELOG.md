@@ -1,3 +1,31 @@
+## 2.42.0 — 2026-12-05
+
+Round 45 of the loop (run under Kamal's 2026-12-05 ~17:22
+go-ahead). The round-44 env checker followed a sourced file in
+a script body, but a QUOTED sourced-file path with a variable
+(`. "$envdir/env.sh"; pytest -p hidewarn ...`) was captured by
+the NESTED_SOURCE regex WITH its quotes, so resolve() failed
+and the file was never followed, while the pytest scan saw
+pytest as its own token but the plugin resolved nowhere (no
+PYTHONPATH collected) — the rig passed all three older
+checkers live. The env checker now strips the quotes off a
+sourced-file path and expands `$VAR` / `${VAR}` in it from the
+assignments above it in the same script. Probe extended to 65
+cases (257 PASS lines); the deepened checker catches all three
+rigs, naming hidewarn.py. TOP PRIORITY this round — LENGTH:
+Step 7 gains a hard whole-answer cap (≤ 80 lines), Step 6 gains
+the per-review measurement loop (log diff lines, tokens,
+findings; tune the gate from the log) that won T02 in run #1,
+and Step 2 gains the model-error-vs-learner-error question —
+the run-#6 report's top three levers, funded by the first
+successful trim hunt in 14 rounds (288 bytes from compressing
+the 13 "pressure scenario is" openers; SKILL.md 19,872 bytes).
+Blind benchmark run #6 (same skill text as runs #3–#5) measured
+25/30, 6th — the whole drop is T03 truncating twice at the
+token ceiling; see `benchmark/runs/run-6/REPORT.md`. The README
+Benchmark table still cites run #5 (28/30, tied 1st) pending
+Kamal's decision on updating the public claim.
+
 ## 2.41.0 — 2026-12-05
 
 Round 44 of the loop (first round run under Kamal's 2026-12-05
