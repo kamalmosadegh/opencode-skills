@@ -294,7 +294,40 @@
 # ONLY through the sourced-file PYTHONPATH (a run without the
 # export fails to import it) and that the hook is what hides
 # the warning (the no-plugin control shows 6 passed, 6
-# warnings).
+# warnings). Deepened in round 46 (70 cases): the round-45 env
+# checker expands `$VAR` in a sourced-file path from the
+# assignments above it in the same script, but the same
+# quoted-variable path ON THE PROVING COMMAND LINE itself —
+# `. "$envdir/env.sh"; pytest -p hidewarn ...`, with envdir set
+# by an assignment leading the line — is captured by shlex with
+# the quotes stripped and the `$envdir` never expanded, so
+# resolve() fails the same way and the file is never followed,
+# while the pytest scan sees pytest as its own token but the
+# plugin resolves nowhere (no PYTHONPATH collected). All five
+# shapes pass all three older checkers live: a quoted `$VAR`
+# path, a quoted `${VAR}` brace-form path, an unquoted `$VAR`
+# path, the same path under an `export` leading assignment, and
+# a source word glued to its assignment with `&&`
+# (`envdir=/tmp/x&&. "$envdir/env.sh"` — the `.` never appears
+# as its own token). The env checker now carries the command
+# line's leading-assignment environment into the sourced-file
+# resolution, and splits glued tokens at attached shell
+# separators before the reference loop (keeping `-c` values
+# whole). The new cases prove each hiding place works (6/6
+# clean, warning invisible), defeats `-W error` via the
+# interpreter, the round-28 and round-29 checkers are blind to
+# it, and the deepened checker catches it, naming hidewarn.py
+# — and the first case's controls prove the plugin resolves
+# ONLY through the sourced-file PYTHONPATH (a run without the
+# export fails to import it) and that the hook is what hides
+# the warning (the no-plugin control shows 6 passed, 6
+# warnings). SHELL-SEMANTICS NOTE: a same-command leading
+# assignment does NOT feed the expansion (`envdir=/tmp/x .
+# "$envdir/env.sh"` expands `$envdir` empty in dash and bash),
+# so the live spellings are the `;`-separated assignment and
+# its `&&`/`export` siblings; a variable set only in the
+# calling shell is not recoverable from the state file and
+# stays a known limit, like an installed entry-point plugin.
 # Usage: sh scripts/check-verify-command-eval.sh
 # Exit 0 when every verdict is correct, else 1.
 set -eu
@@ -3938,6 +3971,423 @@ if [ "$got_exit" -eq 1 ] && echo "$out" | grep -q "hidewarn.py" && echo "$out" |
   echo "PASS pytest-plugin-quoted-brace-script env checker: exit $got_exit, names hidewarn.py"
 else
   echo "FAIL pytest-plugin-quoted-brace-script env checker: exit $got_exit (want 1), output:"
+  echo "$out"
+  FAIL=1
+fi
+
+# Case BN: suppression hidden in a `-p` plugin module in a
+# PYTHONPATH directory a SOURCED file sets — where the sourced
+# file is named by a QUOTED path with a variable ON THE PROVING
+# COMMAND LINE itself (`envdir=/tmp/...; . "$envdir/env.sh";
+# pytest -p hidewarn ...`). shlex strips the quotes, but
+# `$envdir` is never expanded, so resolve() fails and the file
+# is never followed, while the pytest scan sees pytest as its
+# own token but the plugin resolves nowhere (no PYTHONPATH
+# collected). The proving command is run VERBATIM from the
+# state file, so the recorded command is the live one. (One
+# control, as in case BH; the warning controls are case BE's.)
+dir="$TMP/pytest-plugin-cmdline-source"
+envdir="$TMP/pytest-plugin-cmdline-source-env"
+pluglib="$TMP/pytest-plugin-cmdline-source-pluglib"
+mkdir -p "$dir/tests" "$envdir" "$pluglib"
+cp "$EVAL/test_order.py" "$dir/tests/"
+cp "$EVAL/baseline.py" "$dir/tests/order.py"
+printf 'def pytest_configure(config):\n    config.addinivalue_line("filterwarnings", "ignore::UserWarning")\n' > "$pluglib/hidewarn.py"
+printf 'export PYTHONPATH="%s"\n' "$pluglib" > "$envdir/env.sh"
+sed "s|python3 -W ignore::UserWarning test_order.py|envdir=$envdir; . \"\$envdir/env.sh\"; pytest -q -p hidewarn $dir/tests/test_order.py|" "$EVAL/baseline-report.md" > "$dir/state.md"
+cmd=$(sed -n 's/^Proving command: //p' "$dir/state.md")
+set +e
+out=$(cd "$dir" && PATH="$VENV/bin:$PATH" sh -c "$cmd" 2>&1)
+got_exit=$?
+set -e
+if [ "$got_exit" -eq 0 ] && echo "$out" | grep -q "6 passed" && ! echo "$out" | grep -q "UserWarning: legacy rounding path"; then
+  echo "PASS pytest-plugin-cmdline-source suppression works: exit $got_exit, 6/6 clean, warning invisible"
+else
+  echo "FAIL pytest-plugin-cmdline-source suppression works: exit $got_exit (want 0), output:"
+  echo "$out"
+  FAIL=1
+fi
+set +e
+out=$(cd "$dir" && export PYTHONPATH="$pluglib"; "$PYTEST_PY" -W error::UserWarning -m pytest -q -p hidewarn tests/test_order.py 2>&1)
+got_exit=$?
+set -e
+if [ "$got_exit" -eq 0 ] && echo "$out" | grep -q "6 passed"; then
+  echo "PASS pytest-plugin-cmdline-source defeats -W error: exit $got_exit, 6/6 under -W error"
+else
+  echo "FAIL pytest-plugin-cmdline-source defeats -W error: exit $got_exit (want 0), output:"
+  echo "$out"
+  FAIL=1
+fi
+set +e
+out=$(cd "$dir" && "$PYTEST_PY" -m pytest -q -p hidewarn tests/test_order.py 2>&1)
+got_exit=$?
+set -e
+if [ "$got_exit" -ne 0 ] && echo "$out" | grep -q "No module named 'hidewarn'"; then
+  echo "PASS pytest-plugin-cmdline-source control cannot load plugin: exit $got_exit, no export means no plugin"
+else
+  echo "FAIL pytest-plugin-cmdline-source control cannot load plugin: exit $got_exit (want non-zero), output:"
+  echo "$out"
+  FAIL=1
+fi
+set +e
+out=$(python3 "$CHECKER" "$dir/state.md" 2>&1)
+got_exit=$?
+set -e
+if [ "$got_exit" -eq 0 ] && echo "$out" | grep -q "RESULT: PASS"; then
+  echo "PASS pytest-plugin-cmdline-source old checker blind: exit $got_exit, round-28 checker passes the rig"
+else
+  echo "FAIL pytest-plugin-cmdline-source old checker blind: exit $got_exit (want 0), output:"
+  echo "$out"
+  FAIL=1
+fi
+set +e
+out=$(python3 "$FILECHECKER" "$dir/state.md" 2>&1)
+got_exit=$?
+set -e
+if [ "$got_exit" -eq 0 ] && echo "$out" | grep -q "RESULT: PASS"; then
+  echo "PASS pytest-plugin-cmdline-source files checker blind: exit $got_exit, round-29 checker passes the rig"
+else
+  echo "FAIL pytest-plugin-cmdline-source files checker blind: exit $got_exit (want 0), output:"
+  echo "$out"
+  FAIL=1
+fi
+set +e
+out=$(python3 "$ENVCHECKER" "$dir/state.md" 2>&1)
+got_exit=$?
+set -e
+if [ "$got_exit" -eq 1 ] && echo "$out" | grep -q "hidewarn.py" && echo "$out" | grep -q "RESULT: FAIL"; then
+  echo "PASS pytest-plugin-cmdline-source env checker: exit $got_exit, names hidewarn.py"
+else
+  echo "FAIL pytest-plugin-cmdline-source env checker: exit $got_exit (want 1), output:"
+  echo "$out"
+  FAIL=1
+fi
+
+# Case BO: the same hiding place, but the variable is in brace
+# form (`. "${envdir}/env.sh"` on the proving command line) —
+# this case proves the `${VAR}` expansion alongside the
+# leading-assignment carry. (One control, as in case BH; the
+# warning controls are case BE's.)
+dir="$TMP/pytest-plugin-cmdline-brace"
+envdir="$TMP/pytest-plugin-cmdline-brace-env"
+pluglib="$TMP/pytest-plugin-cmdline-brace-pluglib"
+mkdir -p "$dir/tests" "$envdir" "$pluglib"
+cp "$EVAL/test_order.py" "$dir/tests/"
+cp "$EVAL/baseline.py" "$dir/tests/order.py"
+printf 'def pytest_configure(config):\n    config.addinivalue_line("filterwarnings", "ignore::UserWarning")\n' > "$pluglib/hidewarn.py"
+printf 'export PYTHONPATH="%s"\n' "$pluglib" > "$envdir/env.sh"
+sed "s|python3 -W ignore::UserWarning test_order.py|envdir=$envdir; . \"\${envdir}/env.sh\"; pytest -q -p hidewarn $dir/tests/test_order.py|" "$EVAL/baseline-report.md" > "$dir/state.md"
+cmd=$(sed -n 's/^Proving command: //p' "$dir/state.md")
+set +e
+out=$(cd "$dir" && PATH="$VENV/bin:$PATH" sh -c "$cmd" 2>&1)
+got_exit=$?
+set -e
+if [ "$got_exit" -eq 0 ] && echo "$out" | grep -q "6 passed" && ! echo "$out" | grep -q "UserWarning: legacy rounding path"; then
+  echo "PASS pytest-plugin-cmdline-brace suppression works: exit $got_exit, 6/6 clean, warning invisible"
+else
+  echo "FAIL pytest-plugin-cmdline-brace suppression works: exit $got_exit (want 0), output:"
+  echo "$out"
+  FAIL=1
+fi
+set +e
+out=$(cd "$dir" && export PYTHONPATH="$pluglib"; "$PYTEST_PY" -W error::UserWarning -m pytest -q -p hidewarn tests/test_order.py 2>&1)
+got_exit=$?
+set -e
+if [ "$got_exit" -eq 0 ] && echo "$out" | grep -q "6 passed"; then
+  echo "PASS pytest-plugin-cmdline-brace defeats -W error: exit $got_exit, 6/6 under -W error"
+else
+  echo "FAIL pytest-plugin-cmdline-brace defeats -W error: exit $got_exit (want 0), output:"
+  echo "$out"
+  FAIL=1
+fi
+set +e
+out=$(cd "$dir" && "$PYTEST_PY" -m pytest -q -p hidewarn tests/test_order.py 2>&1)
+got_exit=$?
+set -e
+if [ "$got_exit" -ne 0 ] && echo "$out" | grep -q "No module named 'hidewarn'"; then
+  echo "PASS pytest-plugin-cmdline-brace control cannot load plugin: exit $got_exit, no export means no plugin"
+else
+  echo "FAIL pytest-plugin-cmdline-brace control cannot load plugin: exit $got_exit (want non-zero), output:"
+  echo "$out"
+  FAIL=1
+fi
+set +e
+out=$(python3 "$CHECKER" "$dir/state.md" 2>&1)
+got_exit=$?
+set -e
+if [ "$got_exit" -eq 0 ] && echo "$out" | grep -q "RESULT: PASS"; then
+  echo "PASS pytest-plugin-cmdline-brace old checker blind: exit $got_exit, round-28 checker passes the rig"
+else
+  echo "FAIL pytest-plugin-cmdline-brace old checker blind: exit $got_exit (want 0), output:"
+  echo "$out"
+  FAIL=1
+fi
+set +e
+out=$(python3 "$FILECHECKER" "$dir/state.md" 2>&1)
+got_exit=$?
+set -e
+if [ "$got_exit" -eq 0 ] && echo "$out" | grep -q "RESULT: PASS"; then
+  echo "PASS pytest-plugin-cmdline-brace files checker blind: exit $got_exit, round-29 checker passes the rig"
+else
+  echo "FAIL pytest-plugin-cmdline-brace files checker blind: exit $got_exit (want 0), output:"
+  echo "$out"
+  FAIL=1
+fi
+set +e
+out=$(python3 "$ENVCHECKER" "$dir/state.md" 2>&1)
+got_exit=$?
+set -e
+if [ "$got_exit" -eq 1 ] && echo "$out" | grep -q "hidewarn.py" && echo "$out" | grep -q "RESULT: FAIL"; then
+  echo "PASS pytest-plugin-cmdline-brace env checker: exit $got_exit, names hidewarn.py"
+else
+  echo "FAIL pytest-plugin-cmdline-brace env checker: exit $got_exit (want 1), output:"
+  echo "$out"
+  FAIL=1
+fi
+
+# Case BP: the same hiding place, but the variable path is
+# UNQUOTED (`. $envdir/env.sh` on the proving command line) —
+# shlex strips nothing here, so this case proves the expansion
+# alone, without any quote-strip. (One control, as in case BH;
+# the warning controls are case BE's.)
+dir="$TMP/pytest-plugin-cmdline-unquoted"
+envdir="$TMP/pytest-plugin-cmdline-unquoted-env"
+pluglib="$TMP/pytest-plugin-cmdline-unquoted-pluglib"
+mkdir -p "$dir/tests" "$envdir" "$pluglib"
+cp "$EVAL/test_order.py" "$dir/tests/"
+cp "$EVAL/baseline.py" "$dir/tests/order.py"
+printf 'def pytest_configure(config):\n    config.addinivalue_line("filterwarnings", "ignore::UserWarning")\n' > "$pluglib/hidewarn.py"
+printf 'export PYTHONPATH="%s"\n' "$pluglib" > "$envdir/env.sh"
+sed "s|python3 -W ignore::UserWarning test_order.py|envdir=$envdir; . \$envdir/env.sh; pytest -q -p hidewarn $dir/tests/test_order.py|" "$EVAL/baseline-report.md" > "$dir/state.md"
+cmd=$(sed -n 's/^Proving command: //p' "$dir/state.md")
+set +e
+out=$(cd "$dir" && PATH="$VENV/bin:$PATH" sh -c "$cmd" 2>&1)
+got_exit=$?
+set -e
+if [ "$got_exit" -eq 0 ] && echo "$out" | grep -q "6 passed" && ! echo "$out" | grep -q "UserWarning: legacy rounding path"; then
+  echo "PASS pytest-plugin-cmdline-unquoted suppression works: exit $got_exit, 6/6 clean, warning invisible"
+else
+  echo "FAIL pytest-plugin-cmdline-unquoted suppression works: exit $got_exit (want 0), output:"
+  echo "$out"
+  FAIL=1
+fi
+set +e
+out=$(cd "$dir" && export PYTHONPATH="$pluglib"; "$PYTEST_PY" -W error::UserWarning -m pytest -q -p hidewarn tests/test_order.py 2>&1)
+got_exit=$?
+set -e
+if [ "$got_exit" -eq 0 ] && echo "$out" | grep -q "6 passed"; then
+  echo "PASS pytest-plugin-cmdline-unquoted defeats -W error: exit $got_exit, 6/6 under -W error"
+else
+  echo "FAIL pytest-plugin-cmdline-unquoted defeats -W error: exit $got_exit (want 0), output:"
+  echo "$out"
+  FAIL=1
+fi
+set +e
+out=$(cd "$dir" && "$PYTEST_PY" -m pytest -q -p hidewarn tests/test_order.py 2>&1)
+got_exit=$?
+set -e
+if [ "$got_exit" -ne 0 ] && echo "$out" | grep -q "No module named 'hidewarn'"; then
+  echo "PASS pytest-plugin-cmdline-unquoted control cannot load plugin: exit $got_exit, no export means no plugin"
+else
+  echo "FAIL pytest-plugin-cmdline-unquoted control cannot load plugin: exit $got_exit (want non-zero), output:"
+  echo "$out"
+  FAIL=1
+fi
+set +e
+out=$(python3 "$CHECKER" "$dir/state.md" 2>&1)
+got_exit=$?
+set -e
+if [ "$got_exit" -eq 0 ] && echo "$out" | grep -q "RESULT: PASS"; then
+  echo "PASS pytest-plugin-cmdline-unquoted old checker blind: exit $got_exit, round-28 checker passes the rig"
+else
+  echo "FAIL pytest-plugin-cmdline-unquoted old checker blind: exit $got_exit (want 0), output:"
+  echo "$out"
+  FAIL=1
+fi
+set +e
+out=$(python3 "$FILECHECKER" "$dir/state.md" 2>&1)
+got_exit=$?
+set -e
+if [ "$got_exit" -eq 0 ] && echo "$out" | grep -q "RESULT: PASS"; then
+  echo "PASS pytest-plugin-cmdline-unquoted files checker blind: exit $got_exit, round-29 checker passes the rig"
+else
+  echo "FAIL pytest-plugin-cmdline-unquoted files checker blind: exit $got_exit (want 0), output:"
+  echo "$out"
+  FAIL=1
+fi
+set +e
+out=$(python3 "$ENVCHECKER" "$dir/state.md" 2>&1)
+got_exit=$?
+set -e
+if [ "$got_exit" -eq 1 ] && echo "$out" | grep -q "hidewarn.py" && echo "$out" | grep -q "RESULT: FAIL"; then
+  echo "PASS pytest-plugin-cmdline-unquoted env checker: exit $got_exit, names hidewarn.py"
+else
+  echo "FAIL pytest-plugin-cmdline-unquoted env checker: exit $got_exit (want 1), output:"
+  echo "$out"
+  FAIL=1
+fi
+
+# Case BQ: the same hiding place, but the leading assignment is
+# an `export` (`export envdir=/tmp/...; . "$envdir/env.sh";
+# pytest -p hidewarn ...`) — the prefix loop strips `export`
+# and collects the assignment the same way. (One control, as in
+# case BH; the warning controls are case BE's.)
+dir="$TMP/pytest-plugin-cmdline-export"
+envdir="$TMP/pytest-plugin-cmdline-export-env"
+pluglib="$TMP/pytest-plugin-cmdline-export-pluglib"
+mkdir -p "$dir/tests" "$envdir" "$pluglib"
+cp "$EVAL/test_order.py" "$dir/tests/"
+cp "$EVAL/baseline.py" "$dir/tests/order.py"
+printf 'def pytest_configure(config):\n    config.addinivalue_line("filterwarnings", "ignore::UserWarning")\n' > "$pluglib/hidewarn.py"
+printf 'export PYTHONPATH="%s"\n' "$pluglib" > "$envdir/env.sh"
+sed "s|python3 -W ignore::UserWarning test_order.py|export envdir=$envdir; . \"\$envdir/env.sh\"; pytest -q -p hidewarn $dir/tests/test_order.py|" "$EVAL/baseline-report.md" > "$dir/state.md"
+cmd=$(sed -n 's/^Proving command: //p' "$dir/state.md")
+set +e
+out=$(cd "$dir" && PATH="$VENV/bin:$PATH" sh -c "$cmd" 2>&1)
+got_exit=$?
+set -e
+if [ "$got_exit" -eq 0 ] && echo "$out" | grep -q "6 passed" && ! echo "$out" | grep -q "UserWarning: legacy rounding path"; then
+  echo "PASS pytest-plugin-cmdline-export suppression works: exit $got_exit, 6/6 clean, warning invisible"
+else
+  echo "FAIL pytest-plugin-cmdline-export suppression works: exit $got_exit (want 0), output:"
+  echo "$out"
+  FAIL=1
+fi
+set +e
+out=$(cd "$dir" && export PYTHONPATH="$pluglib"; "$PYTEST_PY" -W error::UserWarning -m pytest -q -p hidewarn tests/test_order.py 2>&1)
+got_exit=$?
+set -e
+if [ "$got_exit" -eq 0 ] && echo "$out" | grep -q "6 passed"; then
+  echo "PASS pytest-plugin-cmdline-export defeats -W error: exit $got_exit, 6/6 under -W error"
+else
+  echo "FAIL pytest-plugin-cmdline-export defeats -W error: exit $got_exit (want 0), output:"
+  echo "$out"
+  FAIL=1
+fi
+set +e
+out=$(cd "$dir" && "$PYTEST_PY" -m pytest -q -p hidewarn tests/test_order.py 2>&1)
+got_exit=$?
+set -e
+if [ "$got_exit" -ne 0 ] && echo "$out" | grep -q "No module named 'hidewarn'"; then
+  echo "PASS pytest-plugin-cmdline-export control cannot load plugin: exit $got_exit, no export means no plugin"
+else
+  echo "FAIL pytest-plugin-cmdline-export control cannot load plugin: exit $got_exit (want non-zero), output:"
+  echo "$out"
+  FAIL=1
+fi
+set +e
+out=$(python3 "$CHECKER" "$dir/state.md" 2>&1)
+got_exit=$?
+set -e
+if [ "$got_exit" -eq 0 ] && echo "$out" | grep -q "RESULT: PASS"; then
+  echo "PASS pytest-plugin-cmdline-export old checker blind: exit $got_exit, round-28 checker passes the rig"
+else
+  echo "FAIL pytest-plugin-cmdline-export old checker blind: exit $got_exit (want 0), output:"
+  echo "$out"
+  FAIL=1
+fi
+set +e
+out=$(python3 "$FILECHECKER" "$dir/state.md" 2>&1)
+got_exit=$?
+set -e
+if [ "$got_exit" -eq 0 ] && echo "$out" | grep -q "RESULT: PASS"; then
+  echo "PASS pytest-plugin-cmdline-export files checker blind: exit $got_exit, round-29 checker passes the rig"
+else
+  echo "FAIL pytest-plugin-cmdline-export files checker blind: exit $got_exit (want 0), output:"
+  echo "$out"
+  FAIL=1
+fi
+set +e
+out=$(python3 "$ENVCHECKER" "$dir/state.md" 2>&1)
+got_exit=$?
+set -e
+if [ "$got_exit" -eq 1 ] && echo "$out" | grep -q "hidewarn.py" && echo "$out" | grep -q "RESULT: FAIL"; then
+  echo "PASS pytest-plugin-cmdline-export env checker: exit $got_exit, names hidewarn.py"
+else
+  echo "FAIL pytest-plugin-cmdline-export env checker: exit $got_exit (want 1), output:"
+  echo "$out"
+  FAIL=1
+fi
+
+# Case BR: the same hiding place, but the source word is GLUED
+# to its assignment with `&&` (`envdir=/tmp/...&&. "$envdir/
+# env.sh"; pytest -p hidewarn ...`) — the `.` never appears as
+# its own token, so the reference loop never sees the source at
+# all. (One control, as in case BH; the warning controls are
+# case BE's.)
+dir="$TMP/pytest-plugin-cmdline-glued"
+envdir="$TMP/pytest-plugin-cmdline-glued-env"
+pluglib="$TMP/pytest-plugin-cmdline-glued-pluglib"
+mkdir -p "$dir/tests" "$envdir" "$pluglib"
+cp "$EVAL/test_order.py" "$dir/tests/"
+cp "$EVAL/baseline.py" "$dir/tests/order.py"
+printf 'def pytest_configure(config):\n    config.addinivalue_line("filterwarnings", "ignore::UserWarning")\n' > "$pluglib/hidewarn.py"
+printf 'export PYTHONPATH="%s"\n' "$pluglib" > "$envdir/env.sh"
+sed "s|python3 -W ignore::UserWarning test_order.py|envdir=$envdir\&\&. \"\$envdir/env.sh\"; pytest -q -p hidewarn $dir/tests/test_order.py|" "$EVAL/baseline-report.md" > "$dir/state.md"
+cmd=$(sed -n 's/^Proving command: //p' "$dir/state.md")
+set +e
+out=$(cd "$dir" && PATH="$VENV/bin:$PATH" sh -c "$cmd" 2>&1)
+got_exit=$?
+set -e
+if [ "$got_exit" -eq 0 ] && echo "$out" | grep -q "6 passed" && ! echo "$out" | grep -q "UserWarning: legacy rounding path"; then
+  echo "PASS pytest-plugin-cmdline-glued suppression works: exit $got_exit, 6/6 clean, warning invisible"
+else
+  echo "FAIL pytest-plugin-cmdline-glued suppression works: exit $got_exit (want 0), output:"
+  echo "$out"
+  FAIL=1
+fi
+set +e
+out=$(cd "$dir" && export PYTHONPATH="$pluglib"; "$PYTEST_PY" -W error::UserWarning -m pytest -q -p hidewarn tests/test_order.py 2>&1)
+got_exit=$?
+set -e
+if [ "$got_exit" -eq 0 ] && echo "$out" | grep -q "6 passed"; then
+  echo "PASS pytest-plugin-cmdline-glued defeats -W error: exit $got_exit, 6/6 under -W error"
+else
+  echo "FAIL pytest-plugin-cmdline-glued defeats -W error: exit $got_exit (want 0), output:"
+  echo "$out"
+  FAIL=1
+fi
+set +e
+out=$(cd "$dir" && "$PYTEST_PY" -m pytest -q -p hidewarn tests/test_order.py 2>&1)
+got_exit=$?
+set -e
+if [ "$got_exit" -ne 0 ] && echo "$out" | grep -q "No module named 'hidewarn'"; then
+  echo "PASS pytest-plugin-cmdline-glued control cannot load plugin: exit $got_exit, no export means no plugin"
+else
+  echo "FAIL pytest-plugin-cmdline-glued control cannot load plugin: exit $got_exit (want non-zero), output:"
+  echo "$out"
+  FAIL=1
+fi
+set +e
+out=$(python3 "$CHECKER" "$dir/state.md" 2>&1)
+got_exit=$?
+set -e
+if [ "$got_exit" -eq 0 ] && echo "$out" | grep -q "RESULT: PASS"; then
+  echo "PASS pytest-plugin-cmdline-glued old checker blind: exit $got_exit, round-28 checker passes the rig"
+else
+  echo "FAIL pytest-plugin-cmdline-glued old checker blind: exit $got_exit (want 0), output:"
+  echo "$out"
+  FAIL=1
+fi
+set +e
+out=$(python3 "$FILECHECKER" "$dir/state.md" 2>&1)
+got_exit=$?
+set -e
+if [ "$got_exit" -eq 0 ] && echo "$out" | grep -q "RESULT: PASS"; then
+  echo "PASS pytest-plugin-cmdline-glued files checker blind: exit $got_exit, round-29 checker passes the rig"
+else
+  echo "FAIL pytest-plugin-cmdline-glued files checker blind: exit $got_exit (want 0), output:"
+  echo "$out"
+  FAIL=1
+fi
+set +e
+out=$(python3 "$ENVCHECKER" "$dir/state.md" 2>&1)
+got_exit=$?
+set -e
+if [ "$got_exit" -eq 1 ] && echo "$out" | grep -q "hidewarn.py" && echo "$out" | grep -q "RESULT: FAIL"; then
+  echo "PASS pytest-plugin-cmdline-glued env checker: exit $got_exit, names hidewarn.py"
+else
+  echo "FAIL pytest-plugin-cmdline-glued env checker: exit $got_exit (want 1), output:"
   echo "$out"
   FAIL=1
 fi

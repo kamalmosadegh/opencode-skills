@@ -1,3 +1,40 @@
+## 2.43.0 — 2026-12-05
+
+Round 46 of the loop (run under Kamal's 2026-12-05 ~17:22
+go-ahead). The round-45 env checker expanded `$VAR` in a
+sourced-file path from the assignments above it in the same
+script, but the same quoted-variable path ON THE PROVING
+COMMAND LINE itself (`. "$envdir/env.sh"; pytest -p hidewarn
+...`, with envdir set by an assignment leading the line) was
+captured by shlex with the quotes stripped and the `$envdir`
+never expanded, so resolve() failed the same way and the file
+was never followed, while the pytest scan saw pytest as its
+own token but the plugin resolved nowhere (no PYTHONPATH
+collected) — all five shapes passed all three older checkers
+live. The env checker now carries the command line's
+leading-assignment environment into the sourced-file
+resolution, and splits glued tokens at attached shell
+separators before the reference loop (keeping `-c` values
+whole). Probe extended to 70 cases (287 PASS lines); the
+deepened checker catches all five rigs, naming hidewarn.py.
+SHELL-SEMANTICS CORRECTION, measured live in dash and bash: a
+same-command leading assignment does NOT feed the expansion
+(`envdir=/tmp/x . "$envdir/env.sh"` expands `$envdir` empty),
+so the closable live spellings are the `;`-separated assignment
+and its `&&`/`export` siblings; a variable set only in the
+calling shell is not recoverable from the state file and stays
+a known limit, like an installed entry-point plugin. SKILL.md
+unchanged at 19,872 bytes (the trim hunt found no clean
+redundancy this round — the only repeated phrase is the
+load-bearing "same cart bug" setup — so the Step 4
+smallest-change fresh eval stays blocked). Blind benchmark run
+#6 (same skill text as runs #3–#5) measured 25/30, 6th — the
+whole drop is T03 truncating twice at the token ceiling; see
+`benchmark/runs/run-6/REPORT.md`. The README Benchmark table
+still cites run #5 (28/30, tied 1st) pending Kamal's decision
+on updating the public claim. Next blind re-benchmark due at
+round 47.
+
 ## 2.42.0 — 2026-12-05
 
 Round 45 of the loop (run under Kamal's 2026-12-05 ~17:22

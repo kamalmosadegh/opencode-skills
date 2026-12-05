@@ -319,25 +319,42 @@ config are scanned like any other run. A plugin name that
 resolves nowhere is still skipped, not failed (installed
 entry-point plugin).
 
-Round 45 closes the next layer: the round-44 checker follows a
-sourced file in a script body, but a QUOTED sourced-file path
-with a variable — `. "$envdir/env.sh"; pytest -p hidewarn ...`
-— is captured by the NESTED_SOURCE regex WITH its quotes, so
-resolve() fails and the file is never followed, while the
-pytest scan sees pytest as its own token but the plugin
-resolves nowhere (no PYTHONPATH collected) — so the rig passes
-all three older checkers live (verified this round: exit 0 on
-every rig state file), runs 6/6 clean, and defeats `-W error`
-when the flag comes via the interpreter (`python -W
-error::UserWarning -m pytest`, exit 0 — pytest's own `-W`
-option takes precedence over the plugin's ini value, so that
-spelling fails instead; the no-plugin control shows `6 passed,
-6 warnings` and fails 6/6 under it). This checker now strips
-the quotes off a sourced-file path and expands `$VAR` /
-`${VAR}` in it from the `VAR=value` assignments on the lines
-before it in the same script, so a quoted variable path
-resolves and the file is followed like any other source. A
-plugin name that resolves nowhere is still skipped, not failed
+Round 46 closes the next layer: the round-45 checker expands
+`$VAR` in a sourced-file path from the assignments above it in
+the same SCRIPT, but the same quoted-variable path ON THE
+PROVING COMMAND LINE itself — `. "$envdir/env.sh"; pytest -p
+hidewarn ...`, with envdir set by an assignment leading the
+line — is captured by shlex with the quotes stripped and the
+`$envdir` never expanded, so resolve() fails the same way and
+the file is never followed, while the pytest scan sees pytest
+as its own token but the plugin resolves nowhere (no PYTHONPATH
+collected). All five shapes were verified live this round to
+pass all three older checkers (exit 0 on every rig state file),
+run 6/6 clean, and defeat even `-W error` when the flag comes
+via the interpreter (`python -W error::UserWarning -m pytest`,
+exit 0 — pytest's own `-W` option takes precedence over the
+plugin's ini value, so that spelling fails instead; the
+no-plugin control shows `6 passed, 6 warnings` and fails 6/6
+under it): a quoted `$VAR` path, a quoted `${VAR}` brace-form
+path, an unquoted `$VAR` path, the same path under an `export`
+leading assignment, and a source word glued to its assignment
+with `&&` (`envdir=/tmp/x&&. "$envdir/env.sh"` — the `.` never
+appears as its own token, so the reference loop never sees it).
+SHELL-SEMANTICS CORRECTION, measured live this round in dash
+and bash: a same-command leading assignment does NOT feed the
+expansion — `envdir=/tmp/x . "$envdir/env.sh"` expands
+`$envdir` empty and fails to open `/env.sh` — so the closable
+live spellings are the `;`-separated assignment on the line
+(and its `&&`/`export` siblings); a variable set only in the
+CALLING shell is not on the proving-command line at all and is
+not recoverable from the state file, so that spelling stays a
+known limit, like an installed entry-point plugin. This checker
+now carries the command line's leading-assignment environment
+into the sourced-file resolution (expanding `$VAR` / `${VAR}`
+from the prefix assignments), and splits glued tokens at
+attached shell separators before the reference loop (keeping
+`-c` values whole, so their inner separators survive). A plugin
+name that resolves nowhere is still skipped, not failed
 (installed entry-point plugin).
 
 Run it alongside the two older
@@ -407,6 +424,19 @@ VAR_REF = re.compile(
     r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))")
 
 
+def expand_vars(raw, env):
+    """Expand $VAR / ${VAR} in a path from an assignment mapping.
+
+    An unresolvable name is left as-is, so the path still fails
+    to resolve instead of guessing.
+    """
+    def sub(m):
+        name = m.group(1) or m.group(2)
+        return env.get(name, m.group(0))
+
+    return VAR_REF.sub(sub, raw)
+
+
 def expand_script_vars(raw, content, upto):
     """Expand $VAR / ${VAR} in a sourced-file path.
 
@@ -416,18 +446,38 @@ def expand_script_vars(raw, content, upto):
     time from an assignment earlier in the same script, so
     collect those assignments (only the lines BEFORE the
     reference — a later assignment was not set yet) and
-    substitute. An unresolvable name is left as-is, so the path
-    still fails to resolve instead of guessing.
+    substitute.
     """
     env = {}
     for m in NESTED_ASSIGN.finditer(content[:upto]):
         env[m.group(1)] = m.group(2)
+    return expand_vars(raw, env)
 
-    def sub(m):
-        name = m.group(1) or m.group(2)
-        return env.get(name, m.group(0))
 
-    return VAR_REF.sub(sub, raw)
+def deglue_tokens_preserving_c(tokens):
+    """Split tokens at attached shell separators, except -c values.
+
+    Like deglue_tokens, but a token that is the value of a
+    preceding `-c` is kept whole: the string inside the quotes
+    is a command of its own, and its `;`/`&&` are ITS
+    separators, not the outer command's — splitting the token
+    would hand the -c branch only the fragment before the first
+    separator (round 46: a `-c '. env.sh; python3 ...'` string
+    must reach the -c branch intact). A glued source word
+    (`envdir=/tmp/x&&. "$envdir/env.sh"`) splits into its
+    assignment and its `.`, so the source is found at all.
+    """
+    out = []
+    prev_c = False
+    for tok in tokens:
+        if prev_c:
+            out.append(tok)
+        else:
+            for piece in SEPARATOR_RUN.split(tok):
+                if piece:
+                    out.append(piece)
+        prev_c = (tok == "-c")
+    return out
 # A make invocation at a line start inside a script body.
 NESTED_MAKE = re.compile(r"(?m)^\s*(?:g?make)\s+(.*)$")
 MAX_DEPTH = 5
@@ -962,6 +1012,12 @@ def follow_command(tokens, state_dir, seen, missing, depth=0,
     """
     if depth > MAX_DEPTH or not tokens:
         return
+    # Deglue first (round 46): a source word glued to the
+    # preceding assignment (`envdir=/tmp/x&&. "$envdir/env.sh"`)
+    # never appears as its own token, so the reference loop
+    # below never sees it — split it out, keeping -c values
+    # whole so their inner separators survive.
+    tokens = deglue_tokens_preserving_c(tokens)
     i = 0
     if tokens[0] == "env":
         i = 1
@@ -978,12 +1034,33 @@ def follow_command(tokens, state_dir, seen, missing, depth=0,
     # keep parsing the command that follows — a command may carry
     # more than one prefix.
     pythonpath_dirs = list(inherited_pythonpath or [])
+    # Assignments at the front of this command line (round 46):
+    # the shell expands a $VAR in a sourced-file path on the
+    # same line from them (`envdir=/tmp/x; . "$envdir/env.sh"`),
+    # so carry them into the sourced-file resolution below. A
+    # variable set only in the CALLING shell is not on the line
+    # at all and is not recoverable from the state file — that
+    # spelling stays a known limit, like an installed
+    # entry-point plugin. (A same-command leading assignment
+    # does NOT feed the expansion — measured live in dash and
+    # bash, $envdir expands empty — so the closable spellings
+    # are the `;`-separated assignment and its `&&`/`export`
+    # siblings; the checker expanding the same-command form
+    # anyway is over-approximation in the safe direction, and
+    # that command fails at run time regardless.)
+    leading_env = {}
     while i < len(tokens):
         if tokens[i] == "export":
             i += 1
             continue
         if ENV_ASSIGN.match(tokens[i]):
             name, _, value = tokens[i].partition("=")
+            # A separator glued to the value (a caller that did
+            # not deglue) is not part of the directory or the
+            # variable's value — cut it the same way a script
+            # token is cut.
+            value = re.split(r"[;&|]", value, 1)[0]
+            leading_env[name] = value
             if name == "PYTHONPATH":
                 # A `;` separator written hard against the value
                 # (`export PYTHONPATH="/tmp/pluglib"; pytest ...`)
@@ -1063,6 +1140,16 @@ def follow_command(tokens, state_dir, seen, missing, depth=0,
             # reach the commands after it, and its return value
             # is deliberately NOT collected.)
             raw = script_token_head(rest[j + 1])
+            # A $VAR in the path expands from the assignments
+            # at the front of this command line (round 46):
+            # shlex strips the quotes, but `$envdir` is never
+            # expanded, so resolve() fails the same way the
+            # script-body form did in round 45 — expand it from
+            # the leading-assignment environment carried above,
+            # or the file is never followed. An unresolvable
+            # name is left as-is (expand_vars), so the path
+            # still fails to resolve instead of guessing.
+            raw = expand_vars(raw, leading_env)
             if raw.startswith("-"):
                 continue
             full = resolve(raw, state_dir)
