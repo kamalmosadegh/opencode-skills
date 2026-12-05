@@ -18,9 +18,10 @@ lines); the deepened checker catches all three rigs, naming
 hidewarn.py. Internal rename to opencode-skills (repo renamed
 2026-12-05; SKILL.md frontmatter, skill.yaml, README, install
 commands, and display strings now say opencode-skills; the
-working folder keeps its old name by constraint, so the
-frontmatter name==directory check is verified on the installed
-copy, not the working copy). SKILL.md 19,937 bytes. Blind
+working folder keeps its old name by constraint, and the
+frontmatter checker carries an explicit legacy exception for
+exactly that pair (old folder + new name — any other mismatch
+still fails, negative-proved). SKILL.md 19,937 bytes. Blind
 benchmark run #6 (same skill text as runs #3–#5) measured 25/30,
 6th — the whole drop is T03 truncating twice at the token
 ceiling; see `benchmark/runs/run-6/REPORT.md`. The README

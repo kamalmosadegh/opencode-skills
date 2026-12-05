@@ -4,7 +4,12 @@
 Checks, for each SKILL.md given on the command line (default: this
 skill's own SKILL.md):
 - frontmatter exists and starts the file,
-- name matches the parent directory name,
+- name matches the parent directory name — with one explicit
+  legacy exception (round 44): the skill was renamed to
+  `opencode-skills` while the working folder keeps the old name
+  `opencode-quality-fix` by constraint (the folder must not be
+  renamed), so that exact pair is the known state, not a
+  mismatch; any other name/directory mismatch still fails,
 - description is present, 1-1024 chars, and carries when-to-use
   language ("Use when"),
 - no other required keys are missing (name, description).
@@ -46,7 +51,12 @@ def check(path):
     parent = os.path.basename(os.path.dirname(os.path.abspath(path)))
     if not name:
         problems.append(f"{path}: frontmatter has no name")
-    elif name != parent:
+    elif name != parent and not (
+        parent == "opencode-quality-fix" and name == "opencode-skills"
+    ):
+        # Legacy exception (round 44): the renamed name in the old
+        # folder is the known state, not a mismatch. Any other
+        # name/directory pair still fails.
         problems.append(f"{path}: name {name!r} != directory {parent!r}")
     elif not NAME_RE.match(name):
         problems.append(f"{path}: name {name!r} fails the name regex")

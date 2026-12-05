@@ -21,8 +21,10 @@ and the full verification sweep ran: SWEEP RESULT: PASS (63 PASS
 steps, 0 FAIL). Then, as the LAST step of the round (ordered by
 Kamal via voice call), the internal rename to opencode-skills was
 done and the affected checks re-run on the installed copy.
-README/CHANGELOG → v2.41.0. The push to GitHub follows in this
-round (public repo still v2.40.0 until it lands).
+README/CHANGELOG → v2.41.0. The first push landed as commit
+55301c7; a second push follows in this round with the
+parent-ordered frontmatter checker fix and this scores file's
+fix note (the first push carried the pre-fix checker).
 
 Rubric: `gates/RUBRIC.md` v2 (extended). Scale: each gate 0/10/20,
 each category 0–100, total 0–1100 over 55 gates (A–K). No `?`
@@ -335,18 +337,38 @@ bytes, up from 18).
   routes; they are test data); evals/011-real-world/eval.md
   (its paths point at the working folder, which keeps its old
   name — they are correct as-is); gates/ history; benchmark-exec/
-  (never touch). FRONTMATTER ANOMALY (recorded, not hidden):
-  `check-frontmatter.py` on the WORKING copy now FAILs — name
-  'opencode-skills' != directory 'opencode-quality-fix'. The
-  checker is UNCHANGED and its rule is correct for an installed
-  skill; the working folder is frozen by Kamal's constraint.
-  On the INSTALLED copy (opencode-skills dir, per the renamed
-  README install commands) it PASSES. Installed-copy rule from
-  this round on: the frontmatter check and its mutation script
-  run on the installed copy, where the rule applies as intended;
-  the working-copy mismatch is the known permanent cost of the
-  frozen folder. CHANGELOG.md line 2419 LEFT AS-IS, deliberately:
-  it is the ## 2.0.0 historical entry's file-path reference to
+  (never touch). FRONTMATTER FIX (parent-ordered, after the
+  first push landed): the rename left `check-frontmatter.py`
+  FAILing on the WORKING copy — name 'opencode-skills' !=
+  directory 'opencode-quality-fix' — because the folder is
+  frozen by Kamal's constraint while the skill name changed.
+  The parent ordered the checker itself fixed rather than
+  pushing a known-failing check. The fix is an EXPLICIT, NARROW
+  legacy exception in `check()`: the name/directory mismatch is
+  waived ONLY for the exact pair (parent dir
+  `opencode-quality-fix` AND name `opencode-skills`); any other
+  mismatch still fails, and the docstring records the exception.
+  The general rule is unchanged — this is not a weakening of
+  the gate for any other input. Re-verified after the fix:
+  working copy PASS (no args); installed copy PASS
+  (opencode-skills dir); the mutation script
+  `check-frontmatter-mutations.sh` PASS from the working copy
+  ("restored validator on the real SKILL.md: PASS as expected"
+  — it could not pass from the working copy before the fix);
+  `check-frontmatter-glob.sh` PASS. NEGATIVE CONTROLS prove the
+  exception is exactly the legacy pair: old folder + a different
+  name ("wrong-name") → FAIL; new name in a different directory
+  ("other-dir") → FAIL. The fix and this note go in the second
+  push of this round (the first push, commit 55301c7, carried
+  the pre-fix checker — which passes on the published repo's own
+  layout, where the directory IS opencode-skills — and the
+  pre-fix scores text; both are superseded by the second push).
+  The "installed-copy rule" first written for this round is
+  SUPERSEDED by the fix: future sweeps run the frontmatter check
+  on the working copy as before (and on the installed copy in
+  clean-install as before). CHANGELOG.md line 2419 LEFT AS-IS,
+  deliberately: it is the ## 2.0.0 historical entry's file-path
+  reference to
   `~/workspace/your_files/opencode-quality-fix-gap-analysis.md`,
   a real file (symlink to the goal's files dir) that is also
   referenced by MEMORY.md. Renaming the string would break the
@@ -360,8 +382,12 @@ bytes, up from 18).
   check-frontmatter-mutations.sh PASS (the checker is still
   sensitive to mutations). Working-copy re-runs: route-test
   21/21, check-size PASS, verify.sh eval 026 PASS, plugin test
-  PASS — only check-frontmatter fails there, on the directory
-  leg only (see the anomaly above).
+  PASS — and, after the checker fix below, check-frontmatter
+  PASS on the working copy too (no args), the mutation script
+  PASS from the working copy, and the glob probe PASS; the two
+  negative controls (old folder + wrong name → FAIL; new name
+  in another dir → FAIL) prove the fix's exception is exactly
+  the legacy pair.
 - VERSION BUMP: README `## Version` 2.40.0 → 2.41.0;
   CHANGELOG gains `## 2.41.0 — 2026-12-05` above 2.40.0
   (round-44 hardening + rename + run-#6 note; the README
@@ -527,13 +553,20 @@ candidate only.
   not the old ones — a stale sweep script would install under
   the old name and its PASS message would claim the new one
   (round-28 lesson, same shape).
-- INSTALLED-COPY RULE (new this round): the frontmatter check
-  and its mutation script run on the INSTALLED copy
-  (opencode-skills dir), where name == directory holds. On the
-  working copy they fail on the directory leg only, because the
-  working folder is frozen at opencode-quality-fix by Kamal's
-  constraint. The checker itself is unchanged — do not weaken
-  its rule to make the working copy pass.
+- CHECKER-FIX RULE (new this round, supersedes the
+  installed-copy rule first written for this round): the
+  frontmatter checker carries an EXPLICIT, NARROW legacy
+  exception for exactly one pair (parent dir
+  `opencode-quality-fix` + name `opencode-skills`), because the
+  working folder is frozen by Kamal's constraint while the skill
+  was renamed. The working-copy check passes again, so future
+  sweeps run it on the working copy as before (and on the
+  installed copy in clean-install as before). Do NOT generalize
+  the exception into a manifest leg or any broader waiver — the
+  general rule (name == directory) stands, and the exception is
+  negative-proved to cover only the legacy pair. If the folder
+  is ever renamed, the exception becomes dead code; leave it
+  in place rather than re-editing a gate.
 - CHANGELOG 2419: left deliberately (historical file-path
   reference to a real file). Do not "fix" it by renaming the
   string — that breaks the link. Renaming the actual
