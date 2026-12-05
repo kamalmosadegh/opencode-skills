@@ -1,4 +1,4 @@
-# opencode-quality-fix
+# opencode-skills
 
 Fix the three highest-priority problems in OpenCode work: code that is
 wrong, architecture that is weak, and requirements that are unclear.
@@ -16,25 +16,25 @@ second review and a verification gate. Nothing ships on "seems right".
 OpenCode, project:
 
 ```
-cp -r opencode-quality-fix .opencode/skills/opencode-quality-fix
+cp -r opencode-skills .opencode/skills/opencode-skills
 ```
 
 OpenCode, global:
 
 ```
-cp -r opencode-quality-fix ~/.config/opencode/skills/opencode-quality-fix
+cp -r opencode-skills ~/.config/opencode/skills/opencode-skills
 ```
 
 Claude Code:
 
 ```
-cp -r opencode-quality-fix ~/.claude/skills/opencode-quality-fix
+cp -r opencode-skills ~/.claude/skills/opencode-skills
 ```
 
 Codex:
 
 ```
-cp -r opencode-quality-fix ~/.codex/skills/opencode-quality-fix
+cp -r opencode-skills ~/.codex/skills/opencode-skills
 ```
 
 Cursor, Gemini CLI, and any agent that reads `SKILL.md`: copy the
