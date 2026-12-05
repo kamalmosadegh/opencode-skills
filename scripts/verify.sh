@@ -1,12 +1,12 @@
 #!/bin/sh
-# Verification gate runner for opencode-quality-fix.
+# Verification gate runner for opencode-skills.
 # Runs the project's test suite and prints a verification report.
 # Usage: sh scripts/verify.sh [project-dir]
 set -eu
 DIR="${1:-.}"
 cd "$DIR"
 
-echo "=== opencode-quality-fix verification ==="
+echo "=== opencode-skills verification ==="
 echo "project: $(pwd)"
 
 HAS_TESTS=0

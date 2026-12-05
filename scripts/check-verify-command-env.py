@@ -293,6 +293,32 @@ subshell, so its exports do not reach the commands after it.)
 A plugin name that resolves nowhere is still skipped, not
 failed (installed entry-point plugin).
 
+Round 44 closes the next layer: the round-40 checker cuts an
+attached separator off a sourced-file token, but a `;` or `&&`
+attached to a sourced-file token INSIDE A SCRIPT BODY on a line
+whose pytest run is glued to the same token — `. env.sh&&pytest
+-p hidewarn ...` or `. env.sh;pytest -p hidewarn ...` — is one
+token under shlex, and the pytest word itself never appears as
+its own token, so the per-line pytest scan never fires and the
+plugin is never scanned, even though the sourced file IS
+followed and its PYTHONPATH IS collected. The same shape on
+the proving command itself inside a `-c` string is blind the
+same way: the `-c` branch follows the sourced file and collects
+the PYTHONPATH, but the pytest scan after the loop sees no
+pytest word. All three shapes were verified live this round to
+pass all three older checkers (exit 0 on every rig state file),
+run 6/6 clean, and defeat even `-W error`, while the no-plugin
+control shows `6 passed, 6 warnings` and fails 6/6 under `-W
+error`, and a run without the export fails to import the plugin
+at all (exit 4, `No module named 'hidewarn'`) — proving the
+plugin resolves ONLY through the sourced-file PYTHONPATH. This
+checker now splits tokens glued by attached shell separators
+before asking whether a token list invokes pytest, so a glued
+pytest word is found and its `-p` plugins, test paths and `-c`
+config are scanned like any other run. A plugin name that
+resolves nowhere is still skipped, not failed (installed
+entry-point plugin).
+
 Run it alongside the two older
 checkers on the same state file.
 
@@ -389,8 +415,33 @@ def script_token_head(token):
     return token
 
 
+SEPARATOR_RUN = re.compile(r"[;&|]+")
+
+
+def deglue_tokens(tokens):
+    """Split tokens glued by attached shell separators.
+
+    shlex does not split a separator written hard against a word
+    — `. env.sh&&pytest` tokenizes to `env.sh&&pytest` — so the
+    pytest word never appears as its own token and a pytest run
+    glued to a sourced-file token is invisible to the pytest
+    scan (round 44). Split each token at `;`, `&&`, `||`, `&`
+    and `|`; the pieces are the words the shell actually runs.
+    A token from shlex.split carries no quotes any more, so a
+    separator character in it is a real separator, never part
+    of a quoted word.
+    """
+    out = []
+    for tok in tokens:
+        for piece in SEPARATOR_RUN.split(tok):
+            if piece:
+                out.append(piece)
+    return out
+
+
 def is_pytest_command(tokens):
     """True when a token list invokes pytest."""
+    tokens = deglue_tokens(tokens)
     if not tokens:
         return False
     if "-m" in tokens and "pytest" in tokens:
@@ -450,7 +501,11 @@ def pytest_test_paths(tokens):
 
     Skips the invocation itself and the value of any option that
     takes one; strips a `::test` suffix off a file path.
+    The list is de-glued first (round 44): a pytest run glued
+    to a sourced-file token (`. env.sh&&pytest ...`) still has
+    test paths after the glued word.
     """
+    tokens = deglue_tokens(tokens)
     try:
         i = tokens.index("pytest")
     except ValueError:
@@ -539,8 +594,11 @@ def plugin_module_names(tokens, conftest_files):
     `-p <name>` (or `-p<name>`) on the command line, and
     `pytest_plugins` names declared in the conftest.py files
     pytest loads. A `no:<name>` value disables a plugin instead
-    of loading one, so it is skipped.
+    of loading one, so it is skipped. The token list is
+    de-glued first (round 44): a `-p` after a glued pytest
+    word is still a plugin load.
     """
+    tokens = deglue_tokens(tokens)
     names = []
     for k, tok in enumerate(tokens):
         if tok == "-p" and k + 1 < len(tokens):
@@ -813,16 +871,21 @@ def follow_script(path, label, state_dir, seen, missing, depth,
         except ValueError:
             toks = line.split()
         if toks and is_pytest_command(toks):
+            # De-glue before the -c search and the scans (round
+            # 44): a pytest run glued to a sourced-file token
+            # (`. env.sh&&pytest -c ...`) hides its options
+            # behind the glued word.
+            dtoks = deglue_tokens(toks)
             extra = None
-            for k, tok in enumerate(toks):
-                if tok == "-c" and k + 1 < len(toks):
-                    extra = toks[k + 1]
+            for k, tok in enumerate(dtoks):
+                if tok == "-c" and k + 1 < len(dtoks):
+                    extra = dtoks[k + 1]
                     break
             scan_pytest_configs(state_dir, seen, missing, extra)
             conftests = scan_conftest_files(
-                state_dir, pytest_test_paths(toks), seen, missing)
-            scan_pytest_plugins(toks, conftests, state_dir,
-                                pytest_test_paths(toks), seen,
+                state_dir, pytest_test_paths(dtoks), seen, missing)
+            scan_pytest_plugins(dtoks, conftests, state_dir,
+                                pytest_test_paths(dtoks), seen,
                                 missing, script_pythonpath)
             break
     return added_pythonpath
@@ -984,17 +1047,21 @@ def follow_command(tokens, state_dir, seen, missing, depth=0,
         # after the loop above on purpose (round 40): by now
         # `pythonpath_dirs` includes any PYTHONPATH a sourced
         # file on this line set, so a plugin resolving only
-        # through it is scanned instead of skipped.
+        # through it is scanned instead of skipped. The list is
+        # de-glued first (round 44): a pytest run glued to a
+        # sourced-file token (`. env.sh&&pytest -c ...`) hides
+        # its options behind the glued word.
+        dtoks = deglue_tokens(rest)
         extra = None
-        for k, tok in enumerate(rest):
-            if tok == "-c" and k + 1 < len(rest):
-                extra = rest[k + 1]
+        for k, tok in enumerate(dtoks):
+            if tok == "-c" and k + 1 < len(dtoks):
+                extra = dtoks[k + 1]
                 break
         scan_pytest_configs(state_dir, seen, missing, extra)
         conftests = scan_conftest_files(
-            state_dir, pytest_test_paths(rest), seen, missing)
-        scan_pytest_plugins(rest, conftests, state_dir,
-                            pytest_test_paths(rest), seen, missing,
+            state_dir, pytest_test_paths(dtoks), seen, missing)
+        scan_pytest_plugins(dtoks, conftests, state_dir,
+                            pytest_test_paths(dtoks), seen, missing,
                             pythonpath_dirs)
 
 

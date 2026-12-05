@@ -1,4 +1,4 @@
-name: "opencode-quality-fix"
+name: "opencode-skills"
 title: "Fix Wrong Code, Weak Architecture, and Unclear Requirements"
 description: "Fix the three highest-priority problems in OpenCode work — code that is wrong, architecture that is weak, and requirements that are unclear — with a reproduce-first rule, a five-step debugging loop, a second review, and a verification gate that demands evidence."
 category: "Work and knowledge"

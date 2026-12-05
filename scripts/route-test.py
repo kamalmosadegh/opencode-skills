@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Routing self-test for opencode-quality-fix.
+"""Routing self-test for opencode-skills.
 
 Deterministic lexical check, in the style of addyosmani's Tier 2
 routing eval: every positive prompt (a request this skill should
@@ -28,7 +28,7 @@ TRIGGERS = [
     "fail", "bug", "wrong", "ambiguous", "hard to change",
     "refactor", "review", "architecture", "requirement",
     "fix", "break", "behav",
-    "opencode-quality-fix", "quality-fix",
+    "opencode-skills", "quality-fix",
 ]
 
 

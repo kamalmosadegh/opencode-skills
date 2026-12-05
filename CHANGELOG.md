@@ -1,3 +1,32 @@
+## 2.41.0 — 2026-12-05
+
+Round 44 of the loop (first round run under Kamal's 2026-12-05
+~17:22 go-ahead, after the round-41 execution-risk notice was
+explained to him in plain words). The round-40 env checker cut an
+attached shell separator off a sourced-file token, but a `;`/`&&`
+attached to a sourced-file token INSIDE A SCRIPT BODY on a line
+whose pytest run is glued to the same token (`. env.sh&&pytest -p
+hidewarn ...`) left the pytest word never appearing as its own
+token, so the pytest scan saw no pytest command and the plugin
+was never scanned — all three shapes (script-body `&&`,
+script-body `;`, `-c` string `&&`) passed all three older checkers
+live. The env checker now splits every token at attached shell
+separators with a `deglue_tokens()` helper, used in
+`is_pytest_command`, `pytest_test_paths`, `plugin_module_names`,
+and the `-c` searches. Probe extended to 62 cases (239 PASS
+lines); the deepened checker catches all three rigs, naming
+hidewarn.py. Internal rename to opencode-skills (repo renamed
+2026-12-05; SKILL.md frontmatter, skill.yaml, README, install
+commands, and display strings now say opencode-skills; the
+working folder keeps its old name by constraint, so the
+frontmatter name==directory check is verified on the installed
+copy, not the working copy). SKILL.md 19,937 bytes. Blind
+benchmark run #6 (same skill text as runs #3–#5) measured 25/30,
+6th — the whole drop is T03 truncating twice at the token
+ceiling; see `benchmark/runs/run-6/REPORT.md`. The README
+Benchmark table still cites run #5 (28/30, tied 1st) pending
+Kamal's decision on updating the public claim.
+
 ## 2.40.0 — 2026-12-05
 
 Round 40 of the loop, under Kamal's NEW goal (2026-12-05 ~11:33,

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Frontmatter validator for opencode-quality-fix (and its router).
+"""Frontmatter validator for opencode-skills (and its router).
 
 Checks, for each SKILL.md given on the command line (default: this
 skill's own SKILL.md):

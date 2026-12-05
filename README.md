@@ -1025,7 +1025,7 @@ not as a score.
 
 ## Version
 
-2.40.0 — see `CHANGELOG.md`.
+2.41.0 — see `CHANGELOG.md`.
 
 ## License
 

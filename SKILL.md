@@ -1,5 +1,5 @@
 ---
-name: opencode-quality-fix
+name: opencode-skills
 description: Fix the three highest-priority problems in OpenCode work — code that is wrong, architecture that is weak, and requirements that are unclear — with a reproduce-first rule, a five-step debugging loop, a second review, and a verification gate that demands evidence. Use when tests fail, behavior is wrong, the structure is a ball of mud, or the requirement is ambiguous.
 ---
 
@@ -308,25 +308,25 @@ Load a reference only when its step needs it.
 OpenCode:
 
 ```
-cp -r opencode-quality-fix .opencode/skills/opencode-quality-fix
+cp -r opencode-skills .opencode/skills/opencode-skills
 ```
 
 Or global, for every project:
 
 ```
-cp -r opencode-quality-fix ~/.config/opencode/skills/opencode-quality-fix
+cp -r opencode-skills ~/.config/opencode/skills/opencode-skills
 ```
 
 Claude Code:
 
 ```
-cp -r opencode-quality-fix ~/.claude/skills/opencode-quality-fix
+cp -r opencode-skills ~/.claude/skills/opencode-skills
 ```
 
 Codex:
 
 ```
-cp -r opencode-quality-fix ~/.codex/skills/opencode-quality-fix
+cp -r opencode-skills ~/.codex/skills/opencode-skills
 ```
 
 Cursor, Gemini CLI, and any other agent that reads `SKILL.md`:

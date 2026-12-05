@@ -1,5 +1,5 @@
 #!/bin/sh
-# Skill-size gate for opencode-quality-fix.
+# Skill-size gate for opencode-skills.
 # Every SKILL.md and reference file must stay under 20,000 bytes, the
 # compaction-cut limit superpowers enforces with an automated test.
 # A skill that is too long to hold in context does not get used.

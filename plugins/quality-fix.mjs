@@ -1,4 +1,4 @@
-// OpenCode plugin: the SessionStart equivalent for opencode-quality-fix.
+// OpenCode plugin: the SessionStart equivalent for opencode-skills.
 //
 // VERIFIED (2026-12-05, from the OpenCode plugin docs and plugin
 // references, not from memory): OpenCode has NO config-based shell
