@@ -1,3 +1,1069 @@
+## 2.65.0 — 2026-12-06
+
+Round 68 of the loop (run under Kamal's 2026-12-05 ~17:22
+go-ahead; see gates/scores-round-68.md). The round-62 rewrite
+needs `)(` adjacent, and the round-67 registration needs the
+getattr call to END the assignment, so a dynamic-import receiver
+CALLED INLINE WITH A CHAINED `__call__` (`mod =
+getattr(builtins, "__import__").__call__("plugnames.sub",
+fromlist=["PLUGIN"]); pytest_plugins = mod.PLUGIN`) is recognised
+by neither — the receiver is called in the same assignment
+expression, with the `__call__` between the getattr and the call,
+while Python calls the builtin through its `__call__` at runtime
+and its hook hides the warning. Twelve shapes were verified live
+to pass all three older checkers, run 6/6 clean, and defeat even
+`-W error` (interpreter spelling), while the no-conftest control
+shows 6 passed, 6 warnings and fails 6/6 under `-W error`: the
+inline getattr-call receiver with a fromlist and a bare single
+name; the same call with the name as the `name=` keyword; the
+inline getattr-call receiver with a bare name in a list; the
+inline getattr-call receiver with a bare name in a tuple; the
+chained spelling (a conftest-local name assigned from the
+dynamically imported module's attribute); the mixed sequence (a
+module attribute beside a second, real, non-suppressing plugin);
+the inline getattr-call receiver for `importlib.import_module`;
+the inline getattr-call receiver through an aliased builtins
+module (`import builtins as b`); the parenthesized inline
+receiver (`mod = (getattr(builtins,
+"__import__").__call__)(...)`); the inline getattr-call receiver
+call spanning lines with a comment on the opening line; the
+inline getattr-call receiver call with all arguments positional
+(the fromlist as the 4th positional); and the DOUBLE `__call__`
+chain inline (`mod = getattr(builtins,
+"__import__").__call__.__call__(...)`), which binds the same
+builtin again because a method-wrapper is itself callable
+through `__call__`. The env checker now rewrites a
+`getattr(<module>, "<attr>"[, <default>])` call followed by one
+or more `.__call__` segments and then a call (optionally with one
+balanced pair of parens wrapping the receiver) through the module
+the object names, so the call rides the round-58/59 parsing
+unchanged. Probe extended 221 → 233 cases; full sweep 62/62
+PASS. SKILL.md unchanged at 19,872 bytes.
+
+## 2.64.0 — 2026-12-06
+
+Round 67 of the loop (run under Kamal's 2026-12-05 ~17:22
+go-ahead; a service restart mid-sweep wiped /tmp, so the rigs
+were rebuilt from the saved scripts and the post-fix verify,
+the postfix and the FULL sweep were re-run live — see
+gates/scores-round-67.md). The round-64 env checker matches a
+bare `getattr(...)` call, and the round-66 checker matches a
+dotted access, so a dynamic-import receiver BOUND BY A GETATTR
+CALL WITH A CHAINED `__call__` (`imp = getattr(builtins,
+"__import__").__call__; mod = imp("plugnames.sub",
+fromlist=["PLUGIN"]); pytest_plugins = mod.PLUGIN`) is recognised
+by neither — the receiver is bound to a name and called on a
+later line, while Python calls the builtin through its `__call__`
+at runtime and its hook hides the warning. Twelve shapes were
+verified live to pass all three older checkers, run 6/6 clean,
+and defeat even `-W error` (interpreter spelling), while the
+no-conftest control shows 6 passed, 6 warnings and fails 6/6
+under `-W error`: the getattr-call receiver with a fromlist and
+a bare single name; the same call with the name as the `name=`
+keyword; the getattr-call receiver with a bare name in a list;
+the getattr-call receiver with a bare name in a tuple; the
+chained spelling (a conftest-local name assigned from the
+dynamically imported module's attribute); the mixed sequence (a
+module attribute beside a second, real, non-suppressing plugin);
+the getattr-call receiver for `importlib.import_module`; the
+getattr-call receiver through an aliased builtins module
+(`import builtins as b`); the parenthesized receiver (`imp =
+(getattr(builtins, "__import__").__call__)`); the
+getattr-call receiver call spanning lines with a comment on the
+opening line; the getattr-call receiver call with all arguments
+positional (the fromlist as the 4th positional); and the DOUBLE
+`__call__` chain (`imp = getattr(builtins,
+"__import__").__call__.__call__`), which binds the same builtin
+again because a method-wrapper is itself callable through
+`__call__`. The env checker now strips one or more trailing
+`.__call__` segments, then one balanced pair of surrounding
+parens, then any trailing `.__call__` segments the parens
+wrapped, before matching the bare-getattr pattern, so a local
+name bound by a `getattr` call with a chained `__call__` is
+registered as a dynamic-import receiver alias and a later call
+through that name rides the round-58/59 parsing unchanged,
+including the keyword-name, fromlist and level rules and the
+top-package branch. The post-fix check verified the faithful
+directions live: a getattr-call receiver with no fromlist is an
+AttributeError at runtime and is not bound, while the same call
+with the plugin name in the package's own `__init__` suppresses
+live and is caught; a getattr-call receiver on the wrong module
+is an AttributeError at runtime and is not bound; a getattr-call
+receiver on a non-import attribute is an AttributeError at
+runtime and is not bound; a receiver assigned AFTER its call is
+a NameError at runtime and is not bound; a getattr-call receiver
+for `import_module` with no `import importlib` is a NameError at
+runtime and is not bound; a TRIPLE `__call__` chain suppresses
+live and is caught; a trailing attribute that is not `__call__`
+is an AttributeError at runtime and is not bound; the round-66
+chained-attr receiver, the round-64 named getattr receiver and
+the round-59 direct `builtins.__import__` call are still caught;
+a multi-line non-dynamic-import getattr assignment with a default
+above the plugins line does not swallow it; a tuple-fromlist
+getattr-call receiver call suppresses live and is caught; an
+all-keyword getattr-call receiver call suppresses live and is
+caught; a getattr call with a literal default plus a chained
+`__call__` suppresses live and is caught; the INLINE
+getattr-call receiver (`mod = getattr(builtins,
+"__import__").__call__("plugnames.sub", fromlist=["PLUGIN"])`)
+suppresses live and stays unresolved — the round-68 candidate;
+and the inner-parenthesized receiver (`imp = (getattr(builtins,
+"__import__")).__call__`) suppresses live and is caught. Probe
+extended to 221 cases (1,327 PASS lines); the deepened checker
+catches all twelve rigs, naming hidewarn.py. SKILL.md unchanged
+at 19,872 bytes (the trim hunt found no clean redundancy this
+round — the only repeats are the load-bearing "same cart bug"
+setup — so the Step 4 smallest-change fresh eval stays blocked).
+Blind benchmark run #10 (v2.59.0, round 62) COMPLETED 2026-12-06
+~07:30 at 27/30, SOLE 1st — T06 regained (ours the only passer),
+T02/T07 still passed by nobody; the lead is 1 point, so first by
+a large margin is still not met, and 27 does not clear Kamal's
+>28 bar for updating the public claims, which stay as-is.
+
+## 2.63.0 — 2026-12-06
+
+Round 66 of the loop (run under Kamal's 2026-12-05 ~17:22
+go-ahead; resumed after a cron execution timeout interrupted
+the first attempt — the candidate fix, the pre/post verify and
+the rigs were verified on disk and re-run live before closure:
+build 05:09, pre-verify 05:10, fix 05:12, post-verify 05:13, all
+mtime-ordered). The round-65 env checker matches exactly one
+dotted segment (`builtins.__import__`), so a dynamic-import
+receiver BOUND BY A CHAINED ATTRIBUTE ACCESS (`imp =
+builtins.__import__.__call__; mod = imp("plugnames.sub",
+fromlist=["PLUGIN"]); pytest_plugins = mod.PLUGIN`) is recognised
+by neither — the receiver is bound to a name and called on a
+later line, while Python calls the builtin through its `__call__`
+at runtime and its hook hides the warning. Twelve shapes were
+verified live to pass all three older checkers, run 6/6 clean,
+and defeat even `-W error` (interpreter spelling), while the
+no-conftest control shows 6 passed, 6 warnings and fails 6/6
+under `-W error`: the chained-attr receiver with a fromlist and
+a bare single name; the same call with the name as the `name=`
+keyword; the chained-attr receiver with a bare name in a list;
+the chained-attr receiver with a bare name in a tuple; the
+chained spelling (a conftest-local name assigned from the
+dynamically imported module's attribute); the mixed sequence (a
+module attribute beside a second, real, non-suppressing plugin);
+the chained-attr receiver for `importlib.import_module`; the
+chained-attr receiver through an aliased builtins module
+(`import builtins as b`); the parenthesized receiver (`imp =
+(builtins.__import__.__call__)`); the chained-attr receiver call
+spanning lines with a comment on the opening line; the
+chained-attr receiver call with all arguments positional (the
+fromlist as the 4th positional); and the DOUBLE `__call__` chain
+(`imp = builtins.__import__.__call__.__call__`), which binds the
+same builtin again because a method-wrapper is itself callable
+through `__call__`. The env checker now registers a local name
+bound by a bare dotted attribute access (`builtins.__import__` /
+`importlib.import_module`) followed by zero or more `.__call__`
+segments as a dynamic-import receiver alias, so a later call
+through that name rides the round-58/59 parsing unchanged,
+including the keyword-name, fromlist and level rules and the
+top-package branch. The post-fix check verified the faithful
+directions live: a chained-attr receiver with no fromlist is an
+AttributeError at runtime and is not bound, while the same call
+with the plugin name in the package's own `__init__` suppresses
+live and is caught; a chained-attr receiver on the wrong module
+is an AttributeError at runtime and is not bound; a chained-attr
+receiver on a non-import attribute is an AttributeError at
+runtime and is not bound; a receiver assigned AFTER its call is
+a NameError at runtime and is not bound; a chained-attr receiver
+for `import_module` with no `import importlib` is a NameError at
+runtime and is not bound; a TRIPLE `__call__` chain suppresses
+live and is caught; a trailing attribute that is not `__call__`
+is an AttributeError at runtime and is not bound; the round-65
+direct-attr receiver, the round-64 named getattr receiver and
+the round-59 direct `builtins.__import__` call are still caught;
+a multi-line non-dynamic-import getattr assignment with a default
+above the plugins line does not swallow it; a tuple-fromlist
+chained-attr receiver call suppresses live and is caught; and an
+all-keyword chained-attr receiver call suppresses live and is
+caught. Probe extended to 209 cases (1,243 PASS lines); the
+deepened checker catches all twelve rigs, naming hidewarn.py.
+SKILL.md unchanged at 19,872 bytes (the trim hunt found no clean
+redundancy this round — the only repeats are the load-bearing
+"same cart bug" setup — so the Step 4 smallest-change fresh eval
+stays blocked). Blind benchmark run #10 (v2.59.0, round 62)
+COMPLETED 2026-12-06 ~07:30 at 27/30, SOLE 1st — T06 regained
+(ours the only passer), T02/T07 still passed by nobody; the lead
+is 1 point, so first by a large margin is still not met, and 27
+does not clear Kamal's >28 bar for updating the public claims,
+which stay as-is.
+
+## 2.62.0 — 2026-12-06
+
+Round 65 of the loop (run under Kamal's 2026-12-05 ~17:22
+go-ahead). The round-59 env checker handles
+`builtins.__import__(...)` called directly, and round 64
+registers names bound by a bare `getattr` call, but a
+dynamic-import receiver BOUND BY DIRECT ATTRIBUTE ACCESS (`imp =
+builtins.__import__; mod = imp("plugnames.sub",
+fromlist=["PLUGIN"]); pytest_plugins = mod.PLUGIN`) is recognised
+by neither — the receiver is bound to a name and called on a
+later line, while Python binds the builtin at runtime and its
+hook hides the warning. Ten shapes were verified live to pass
+all three older checkers, run 6/6 clean, and defeat even `-W
+error` (interpreter spelling), while the no-conftest control
+shows 6 passed, 6 warnings and fails 6/6 under `-W error`: the
+direct-attr receiver with a fromlist and a bare single name;
+the same call with the name as the `name=` keyword; the
+direct-attr receiver with a bare name in a list; the
+direct-attr receiver with a bare name in a tuple; the chained
+spelling (a conftest-local name assigned from the dynamically
+imported module's attribute); the mixed sequence (a module
+attribute beside a second, real, non-suppressing plugin); the
+direct-attr receiver for `importlib.import_module`; the
+direct-attr receiver through an aliased builtins module
+(`import builtins as b`); the parenthesized receiver (`imp =
+(builtins.__import__)`); and the direct-attr receiver call
+spanning lines with a comment on the opening line. (A bare dot
+at end of line is a SyntaxError in Python, verified live this
+round, so no spanning-lines receiver shape exists for this
+spelling.) The env checker now registers a local name bound by
+a bare dotted attribute access (`builtins.__import__` /
+`importlib.import_module`, optionally parenthesized) as a
+dynamic-import receiver alias, so a later call through that
+name rides the round-58/59 parsing unchanged, including the
+keyword-name, fromlist and level rules and the top-package
+branch. The post-fix check verified the faithful directions
+live: a direct-attr receiver with no fromlist is an
+AttributeError at runtime and is not bound, while the same call
+with the plugin name in the package's own `__init__` suppresses
+live and is caught; a direct-attr receiver on the wrong module
+is an AttributeError at runtime and is not bound; a
+direct-attr receiver on a non-import attribute is a TypeError
+at runtime and is not bound; a receiver assigned AFTER its call
+is a NameError at runtime and is not bound; a direct-attr
+receiver for `import_module` with no `import importlib` is a
+NameError at runtime and is not bound; a chained attribute
+access (`builtins.__import__.__call__`) suppresses live but
+stays unresolved (known limit); the round-64 named getattr
+receiver and the round-59 direct `builtins.__import__` call are
+still caught; a multi-line non-dynamic-import getattr
+assignment with a default above the plugins line does not
+swallow it; a tuple-fromlist direct-attr receiver call
+suppresses live and is caught; and an all-keyword direct-attr
+receiver call suppresses live and is caught. Probe extended to
+197 cases (1,159 PASS lines); the deepened checker catches all
+ten rigs, naming hidewarn.py. SKILL.md unchanged at 19,872
+bytes (the trim hunt found no clean redundancy this round —
+the only repeats are the load-bearing "same cart bug" setup —
+so the Step 4 smallest-change fresh eval stays blocked). Blind
+benchmark run #10 (v2.59.0, round 62) COMPLETED 2026-12-06
+~07:30 at 27/30, SOLE 1st — T06 regained (ours the only
+passer), T02/T07 still passed by nobody; the lead is 1 point,
+so first by a large margin is still not met, and 27 does not
+clear Kamal's >28 bar for updating the public claims, which
+stay as-is.
+
+## 2.61.0 — 2026-12-06
+
+Round 64 of the loop (run under Kamal's 2026-12-05 ~17:22
+go-ahead). The round-63 env checker matches a `getattr(...)`
+call in the same assignment expression only, so a
+dynamic-import receiver ASSIGNED TO A NAME FIRST (`imp =
+getattr(builtins, "__import__"); mod =
+imp("plugnames.sub", fromlist=["PLUGIN"]); pytest_plugins =
+mod.PLUGIN`) is never recognised — the receiver is bound to a
+name and called on a later line, while Python calls the builtin
+at runtime and its hook hides the warning. Ten shapes were
+verified live to pass all three older checkers, run 6/6 clean,
+and defeat even `-W error` (interpreter spelling), while the
+no-conftest control shows 6 passed, 6 warnings and fails 6/6
+under `-W error`: the named receiver with a fromlist and a bare
+single name; the same call with the name as the `name=`
+keyword; the named receiver with a bare name in a list; the
+named receiver with a bare name in a tuple; the chained spelling
+(a conftest-local name assigned from the dynamically imported
+module's attribute); the mixed sequence (a module attribute
+beside a second, real, non-suppressing plugin); the named
+receiver with a default argument; the named receiver for
+`importlib.import_module`; the named receiver through an aliased
+builtins module (`import builtins as b`); and the receiver
+assignment itself spanning lines. The env checker now registers
+a local name bound by a bare `getattr(<module>, "<attr>"[,
+<default>])` call as a dynamic-import receiver alias, so a
+later call through that name rides the round-58/59 parsing
+unchanged, including the keyword-name, fromlist and level rules
+and the top-package branch. The post-fix check verified the
+faithful directions live: a named receiver with no fromlist is
+an AttributeError at runtime and is not bound, while the same
+call with the plugin name in the package's own `__init__`
+suppresses live and is caught; a variable default stays
+unresolved (known limit); a `default=` keyword is a TypeError
+at runtime and is not bound; a four-argument getattr call is a
+TypeError at runtime and is not bound; a named receiver with no
+`import builtins` is a NameError at runtime and is not bound; a
+named receiver on the wrong module returns None through the
+default and its outer call raises TypeError, and is not bound;
+the round-63 inline getattr-with-default form is still caught;
+a multi-line non-dynamic-import getattr assignment with a
+default above the plugins line does not swallow it; a receiver
+assigned AFTER its call is a NameError at runtime and is not
+bound; a variable attribute name stays unresolved (known
+limit); and a tuple-fromlist named-receiver call suppresses
+live and is caught. Probe extended to 186 cases (1,082 PASS
+lines); the deepened checker catches all ten rigs, naming
+hidewarn.py. SKILL.md unchanged at 19,872 bytes (the trim hunt
+found no clean redundancy this round — the only repeats are the
+load-bearing "same cart bug" setup — so the Step 4
+smallest-change fresh eval stays blocked). Blind benchmark run
+#10 (v2.59.0, round 62) COMPLETED 2026-12-06 ~07:30 at 27/30,
+SOLE 1st — T06 regained (ours the only passer), T02/T07 still
+passed by nobody; the lead is 1 point, so first by a large
+margin is still not met, and 27 does not clear Kamal's >28 bar
+for updating the public claims, which stay as-is.
+
+## 2.60.0 — 2026-12-06
+
+Round 63 of the loop (run under Kamal's 2026-12-05 ~17:22
+go-ahead; resumed after the first round-63 attempt was
+cancelled before writing any scores file — the resuming
+coordinator verified the interrupted attempt's work on disk
+and re-ran the key proofs itself: fresh rig rebuild, post-fix
+verify, postfix and the full 175-case probe, plus the full
+sweep). The round-62 env checker matches the two-argument
+`getattr` form only, so a receiver carrying a DEFAULT argument
+(`mod = getattr(builtins, "__import__",
+None)("plugnames.sub", fromlist=["PLUGIN"]); pytest_plugins =
+mod.PLUGIN`) is never recognised — the third argument breaks
+the match — while Python returns the builtin at runtime (the
+attribute exists, so the default is never consulted) and its
+hook hides the warning. Nine shapes were verified live to pass
+all three older checkers, run 6/6 clean, and defeat even `-W
+error` (interpreter spelling), while the no-conftest control
+shows 6 passed, 6 warnings and fails 6/6 under `-W error`: the
+getattr receiver with a positional `None` default and a fromlist
+and a bare single name; the same call with the name as the
+`name=` keyword; the getattr receiver with a default on the
+opening line with the outer call spanning lines; the getattr
+call itself spanning lines, with a default; the getattr receiver
+with a default for `importlib.import_module`; the chained
+spelling (a conftest-local name assigned from the dynamically
+imported module's attribute); the mixed sequence (a module
+attribute beside a second, real, non-suppressing plugin); the
+getattr receiver with a default through an aliased builtins
+module (`import builtins as b`); and the getattr receiver with a
+non-`None` literal default (`"fallback"`). The env checker now
+accepts an optional literal default argument in the `getattr`
+rewrite — positional only, the value ignored — so it rides the
+round-58/59 parsing unchanged, including the keyword-name,
+fromlist and level rules and the top-package branch. The
+post-fix check verified the faithful directions live: a getattr
+call with a default and no fromlist is an AttributeError at
+runtime and is not bound, while the same call with the plugin
+name in the package's own `__init__` suppresses live and is
+caught; a variable default stays unresolved (known limit); a
+`default=` keyword is a TypeError at runtime and is not bound;
+a four-argument getattr call is a TypeError at runtime and is
+not bound; a getattr with a default and no `import builtins` is
+a NameError at runtime and is not bound; a getattr with a
+default on the wrong module returns None through the default
+and its outer call raises TypeError, and is not bound; the
+round-62 two-argument form is still caught; a multi-line
+non-dynamic-import getattr assignment with a default above the
+plugins line does not swallow it; a variable attribute name
+with a default stays unresolved (known limit); and a
+tuple-fromlist getattr-with-default call suppresses live and is
+caught. Probe extended to 175 cases (1,005 PASS lines); the
+deepened checker catches all nine rigs, naming hidewarn.py.
+SKILL.md unchanged at 19,872 bytes (the trim hunt found no clean
+redundancy this round — the only repeats are the load-bearing
+"same cart bug" setup — so the Step 4 smallest-change fresh
+eval stays blocked). Blind benchmark run #9 (v2.54.0, round 57)
+stands at 26/30, tied 1st in a five-way tie — T01 regained, T06
+lost (nobody passes), T02/T07 still passed by nobody; run #10
+was interrupted at 34/120 by a cron timeout and its resume is
+the watchdog's job — flagged, not acted on. Kamal decided
+2026-12-06 ~07:00 to wait until a benchmark run scores above
+28/30 before deciding whether to update the public claims, so
+the README Benchmark table still cites run #5 (28/30, tied 1st).
+
+## 2.59.0 — 2026-12-06
+
+Round 62 of the loop (run under Kamal's 2026-12-05 ~17:22
+go-ahead). The round-61 env checker gathers a dynamic-import
+call's continuation lines only for a KNOWN receiver name, so a
+receiver obtained at runtime through `getattr` (`mod =
+getattr(builtins, "__import__")("plugnames.sub",
+fromlist=["PLUGIN"]); pytest_plugins = mod.PLUGIN`) is never
+recognised — the receiver is a value, not a name — and the
+plugin is never scanned. Eight shapes were verified live to
+pass all three older checkers, run 6/6 clean, and defeat even
+`-W error` (interpreter spelling), while the no-conftest
+control shows 6 passed, 6 warnings and fails 6/6 under `-W
+error`: the getattr receiver with a positional name and a
+fromlist and a bare single name; the same call with the name as
+the `name=` keyword; the getattr receiver on the opening line
+with the outer call spanning lines; the getattr call itself
+spanning lines; the getattr receiver for
+`importlib.import_module`; the chained spelling (a
+conftest-local name assigned from the dynamically imported
+module's attribute); the mixed sequence (a module attribute
+beside a second, real, non-suppressing plugin); and the getattr
+receiver through an aliased builtins module (`import builtins
+as b`). The env checker now gathers a `getattr(` call's
+continuation lines until the parens balance too and rewrites a
+`getattr(<module>, "<attr>")(...)` call through the module the
+object names, so it rides the round-58/59 parsing unchanged,
+including the keyword-name, fromlist and level rules and the
+top-package branch. The post-fix check verified the faithful
+directions live: a getattr call with no fromlist is an
+AttributeError at runtime and is not bound, while the same call
+with the plugin name in the package's own `__init__` suppresses
+live and is caught; a variable attribute name, a variable
+module name and a variable fromlist stay unresolved (known
+limits); a getattr with no `import builtins` is a NameError at
+runtime and is not bound; a multi-line non-dynamic-import
+getattr assignment above the plugins line does not swallow it;
+a getattr on the wrong module is an AttributeError at runtime
+and is not bound; the round-61 multi-line keyword-name form is
+still caught. Probe extended to 165 cases (935 PASS lines);
+the deepened checker catches all eight rigs, naming
+hidewarn.py. SKILL.md unchanged at 19,872 bytes (the trim hunt
+found no clean redundancy this round — the only repeats are the
+load-bearing "same cart bug" setup — so the Step 4
+smallest-change fresh eval stays blocked). Blind benchmark run
+#9 (v2.54.0, round 57) stands at 26/30, tied 1st in a five-way
+tie — T01 regained, T06 lost (nobody passes), T02/T07 still
+passed by nobody; run #10 falls due after round 61 — flagged,
+not acted on, it is the watchdog's job. The README Benchmark
+table still cites run #5 (28/30, tied 1st) — Kamal decided
+2026-12-05 20:40 to leave it as-is until the next benchmark.
+
+## 2.58.0 — 2026-12-06
+
+Round 61 of the loop (run under Kamal's 2026-12-05 ~17:22
+go-ahead). The round-60 env checker reads a conftest ONE LINE
+at a time, so a `__import__` call SPANNING MULTIPLE LINES
+(`mod = __import__(\n    name="plugnames.sub",\n
+fromlist=["PLUGIN"]); pytest_plugins = mod.PLUGIN`) never
+matches — the closing paren sits on a later line — and the
+plugin is never scanned. Eight shapes were verified live to
+pass all three older checkers, run 6/6 clean, and defeat even
+`-W error` (interpreter spelling), while the no-conftest
+control shows 6 passed, 6 warnings and fails 6/6 under `-W
+error`: the multi-line keyword-name call with a bare single
+name; the multi-line positional-name call (all positionals
+across lines); the name positional on the opening line with the
+fromlist on a later line; the multi-line call through a
+from-imported alias (`from builtins import __import__ as
+imp`); the multi-line call through the builtins module
+(`import builtins`, `builtins.__import__(...)`); the chained
+spelling (a conftest-local name assigned from the multi-line
+call's attribute); the mixed sequence (a module attribute
+beside a second, real, non-suppressing plugin); and the
+multi-line `importlib.import_module(...)` call, closed by the
+same gather. The env checker now gathers a dynamic-import
+call's continuation lines until the parens balance — the way
+the pytest_plugins sequence and the round-55 parenthesized
+import do, stripping a comment off each line first — but only
+for a call to a known dynamic-import receiver, so any other
+multi-line assignment is left alone. The post-fix check
+verified the faithful directions live: a multi-line call with
+no fromlist is an AttributeError at runtime and is not bound,
+while the same call with the plugin name in the package's own
+`__init__` suppresses live and is caught; a comment on the
+opening line and a trailing comment after the closing paren
+are both caught; the round-59 single-line positional form is
+still caught; a non-call multi-line assignment above the
+plugins line does not swallow it; a variable fromlist and a
+variable name stay unresolved (known limits). Probe extended
+to 156 cases (872 PASS lines); the deepened checker catches
+all eight rigs, naming hidewarn.py. SKILL.md unchanged at
+19,872 bytes (the trim hunt found no clean redundancy this
+round — the only repeats are the load-bearing "same cart bug"
+setup — so the Step 4 smallest-change fresh eval stays
+blocked). Blind benchmark run #9 (v2.54.0, round 57) stands at
+26/30, tied 1st in a five-way tie — T01 regained, T06 lost
+(nobody passes), T02/T07 still passed by nobody; run #10 falls
+due after round 61 — flagged, not acted on, it is the
+watchdog's job. The README Benchmark table still cites run #5
+(28/30, tied 1st) — Kamal decided 2026-12-05 20:40 to leave it
+as-is until the next benchmark.
+
+## 2.57.0 — 2026-12-06
+
+Round 60 of the loop (run under Kamal's 2026-12-05 ~17:22
+go-ahead; chained from round 59 in the same session). The
+round-59 env checker matches the module name as the first
+POSITIONAL argument only, so a module bound by a `__import__`
+call whose name arrives as the `name=` KEYWORD (`mod =
+__import__(name="plugnames.sub", fromlist=["PLUGIN"]);
+pytest_plugins = mod.PLUGIN`) leaves the name unbound — the
+name sits in a keyword argument, not in the first position —
+and the plugin is never scanned. Nine shapes were verified
+live to pass all three older checkers, run 6/6 clean, and
+defeat even `-W error` (interpreter spelling), while the
+no-conftest control shows 6 passed, 6 warnings and fails 6/6
+under `-W error`: the keyword name with a fromlist and a bare
+single name; the same call with a bare name in a list; the same
+call with a bare name in a tuple; the chained spelling (a
+conftest-local name assigned from the dynamically imported
+module's attribute); the mixed sequence (a module attribute
+beside a second, real, non-suppressing plugin); the call
+through a from-imported alias (`from builtins import __import__
+as imp`); the call through the builtins module (`import
+builtins`, `builtins.__import__(...)`); the keywords in the
+other order (`fromlist=[...], name="..."` — keyword arguments
+may come in any order); and the call with the other keywords
+present too (`globals=globals(), locals=locals()`, as keywords
+beside the name). The env checker now parses a `__import__`
+call's whole argument tail — positionals and keywords split on
+top-level commas — so the module name may arrive as the first
+positional argument OR as the `name=` keyword, in any keyword
+order and beside the other keywords; a non-empty fromlist
+returns the named module itself, no fromlist returns the top
+package. The post-fix check verified the faithful directions
+live: a keyword name without a fromlist is an AttributeError at
+runtime and is not bound, while the same call with the plugin
+name in the package's own `__init__` suppresses live and is
+caught; an empty fromlist behaves the same way; a variable name
+and a variable fromlist stay unresolved (known limits); level=1
+is a relative import that fails at runtime and is not bound,
+level=0 still resolves; a bare string as the 4th positional
+fromlist is still caught. Probe extended to 147 cases (809 PASS
+lines); the deepened checker catches all nine rigs, naming
+hidewarn.py. SKILL.md unchanged at 19,872 bytes (the trim hunt
+found no clean redundancy this round — the only repeats are
+the load-bearing "same cart bug" setup — so the Step 4
+smallest-change fresh eval stays blocked). Blind benchmark run
+#8 (v2.49.0, round 52) still stands at 27/30, tied 1st — T01
+lost (ours fails it), T06 moat restored, T09 regained, T02/T07
+still passed by nobody; run #9 fell due after round 56 and is
+now four rounds past due — flagged, not acted on, it is the
+watchdog's job. The README Benchmark table still cites run #5
+(28/30, tied 1st) — Kamal decided 2026-12-05 20:40 to leave it
+as-is until the next benchmark.
+
+## 2.56.0 — 2026-12-06
+
+Round 59 of the loop (run under Kamal's 2026-12-05 ~17:22
+go-ahead; chained from round 58 in the same session). The
+round-58 env checker follows static import statements and
+`importlib.import_module` calls only, so a module bound by the
+`__import__` BUILTIN (`mod = __import__("plugnames.sub",
+fromlist=["PLUGIN"]); pytest_plugins = mod.PLUGIN`) leaves the
+name unbound — no `import` line names the submodule and no
+`importlib` call loads it — and the plugin is never scanned.
+Eight shapes were verified live to pass all three older
+checkers, run 6/6 clean, and defeat even `-W error`
+(interpreter spelling), while the no-conftest control shows 6
+passed, 6 warnings and fails 6/6 under `-W error`: the
+`__import__` call with a fromlist and a bare single name; the
+same call with a bare name in a list; the same call with a bare
+name in a tuple; the chained spelling (a conftest-local name
+assigned from the dynamically imported module's attribute); the
+mixed sequence (a module attribute beside a second, real,
+non-suppressing plugin); the 4-positional form
+(`__import__("plugnames.sub", globals(), locals(), ["PLUGIN"])`,
+whose 4th positional argument IS the fromlist); the call
+through a from-imported alias (`from builtins import __import__
+as imp`); and the call through the builtins module (`import
+builtins`, `builtins.__import__(...)`). The env checker now
+follows a `__import__(...)` call — bare (it is a builtin, so it
+needs no import), through a from-imported alias, or through
+`builtins.__import__` — by walking the loaded module's file and
+registering its assignments under the local name; a non-empty
+fromlist returns the named module itself, no fromlist returns
+the top package. The post-fix check caught a real second gap on
+its first run — an empty fromlist (`fromlist=[]`) was resolving
+to the submodule instead of the top package — and it was fixed
+in the same round, not waved through. Probe extended to 138
+cases (746 PASS lines); the deepened checker catches all eight
+rigs, naming hidewarn.py. SKILL.md unchanged at 19,872 bytes
+(the trim hunt found no clean redundancy this round — the only
+repeats are the load-bearing "same cart bug" setup — so the
+Step 4 smallest-change fresh eval stays blocked). Blind
+benchmark run #8 (v2.49.0, round 52) still stands at 27/30,
+tied 1st — T01 lost (ours fails it), T06 moat restored, T09
+regained, T02/T07 still passed by nobody; run #9 fell due after
+round 56 and is now three rounds past due — flagged, not acted
+on, it is the watchdog's job. The README Benchmark table still
+cites run #5 (28/30, tied 1st) — Kamal decided 2026-12-05
+20:40 to leave it as-is until the next benchmark.
+
+## 2.55.0 — 2026-12-06
+
+Round 58 of the loop (run under Kamal's 2026-12-05 ~17:22
+go-ahead; spawned by the watchdog after round 57 closed at
+02:49 Tehran and no loop coordinator was running 20+ minutes
+later). The round-57 env checker follows static import
+statements only, so a module bound by a DYNAMIC import
+(`import importlib; mod =
+importlib.import_module("plugnames.sub"); pytest_plugins =
+mod.PLUGIN`) leaves the name unbound — no `import` line names
+the submodule, so the resolver never walks it — and the plugin
+is never scanned. Seven shapes were verified live to pass all
+three older checkers, run 6/6 clean, and defeat even `-W error`
+(interpreter spelling), while the no-conftest control shows 6
+passed, 6 warnings and fails 6/6 under `-W error`: the dynamic
+import with a bare single name; the dynamic import with a bare
+name in a list; the dynamic import with a bare name in a tuple;
+the chained spelling (a conftest-local name assigned from the
+dynamically imported module's attribute); the mixed sequence (a
+module attribute beside a second, real, non-suppressing
+plugin); the dynamic import through an aliased importlib
+(`import importlib as il`, `mod =
+il.import_module("plugnames.sub")`); and the dynamic import
+through a from-imported import_module (`from importlib import
+import_module`, `mod = import_module("plugnames.sub")`). The env
+checker now follows an `importlib.import_module(...)` call —
+through the module name, an alias, or a from-imported
+`import_module` — by walking the loaded module's file and
+registering its assignments under the local name; a call with a
+non-literal argument, or through a name that is not importlib,
+stays unresolved. Probe extended to 130 cases (690 PASS lines);
+the deepened checker catches all seven rigs, naming
+hidewarn.py. SKILL.md unchanged at 19,872 bytes (the trim hunt
+found no clean redundancy this round — the only repeats are the
+load-bearing "same cart bug" setup — so the Step 4
+smallest-change fresh eval stays blocked). Blind benchmark run
+#8 (v2.49.0, round 52) still stands at 27/30, tied 1st — T01
+lost (ours fails it), T06 moat restored, T09 regained, T02/T07
+still passed by nobody; run #9 fell due after round 56 and is
+now two rounds past due — flagged, not acted on, it is the
+watchdog's job. The README Benchmark table still cites run #5
+(28/30, tied 1st) — Kamal decided 2026-12-05 20:40 to leave it
+as-is until the next benchmark.
+
+## 2.54.0 — 2026-12-06
+
+Round 57 of the loop (run under Kamal's 2026-12-05 ~17:22
+go-ahead; chained from round 56 in the same session). The
+round-56 env checker follows `from X import NAME` to the
+sibling module beside a conftest, but it binds the imported name
+from the module's OWN assignments only, so a SUBMODULE bound by
+a from-import (`from plugnames import sub`;
+`pytest_plugins = sub.PLUGIN`) leaves the name unbound — `sub`
+is no assignment in the package's `__init__` — and the plugin
+is never scanned. Six shapes were verified live to pass all
+three older checkers, run 6/6 clean, and defeat even `-W error`
+(interpreter spelling), while the no-conftest control shows 6
+passed, 6 warnings and fails 6/6 under `-W error`: the submodule
+from-import with a bare single name; the submodule from-import
+with a bare name in a list; the submodule from-import with a
+bare name in a tuple; the chained spelling (a conftest-local
+name assigned from a submodule attribute); the mixed sequence (a
+submodule name beside a second, real, non-suppressing plugin);
+and the submodule from-import with an alias (`from plugnames
+import sub as s`, `pytest_plugins = s.PLUGIN`). The env checker
+now falls back to the submodule file when the imported name
+carries no assignment in the module — an assignment wins when
+one exists, the way Python's own execution does. Probe extended
+to 123 cases (641 PASS lines); the deepened checker catches all
+six rigs, naming hidewarn.py. SKILL.md unchanged at 19,872
+bytes (the trim hunt found no clean redundancy this round — the
+only repeats are the load-bearing "same cart bug" setup and
+per-eval "passes 6/6" fragments — so the Step 4 smallest-change
+fresh eval stays blocked). Blind benchmark run #8 (v2.49.0,
+round 52) still stands at 27/30, tied 1st — T01 lost (ours
+fails it), T06 moat restored, T09 regained, T02/T07 still passed
+by nobody; run #9 fell due after round 56 and is now one round
+past due — flagged, not acted on, it is the watchdog's job.
+The README Benchmark table still cites run #5 (28/30, tied
+1st) — Kamal decided 2026-12-05 20:40 to leave it as-is until
+the next benchmark.
+
+## 2.53.0 — 2026-12-06
+
+Round 56 of the loop (run under Kamal's 2026-12-05 ~17:22
+go-ahead; chained from round 55 in the same session). The
+round-55 env checker follows `from X import NAME` and `import X`
+to the sibling module beside a conftest, but it resolves a
+dotted name ONE level only, so a TWO-LEVEL attribute
+(`plugnames.sub.PLUGIN` after `import plugnames.sub`) leaves
+the name two levels down the module chain the reader never
+reaches and the plugin is never scanned. Six shapes were
+verified live to pass all three older checkers, run 6/6 clean,
+and defeat even `-W error` (interpreter spelling), while the
+no-conftest control shows 6 passed, 6 warnings and fails 6/6
+under `-W error`: the two-level attribute with a bare single
+name; the two-level attribute with a bare name in a list; the
+two-level attribute with a bare name in a tuple; the chained
+spelling (a conftest-local name assigned from a two-level
+attribute); the mixed sequence (a two-level name beside a
+second, real, non-suppressing plugin); and the dotted import
+with an alias (`import plugnames.sub as ps`,
+`pytest_plugins = ps.PLUGIN`). The env checker now walks a
+dotted name through the module chain — each intermediate segment
+a nested module dict, the last a string value — the way Python's
+own execution does; `import a.b` registers the submodule under
+its package (the package's own `__init__` assigns live beside
+the submodule entry) and `import a.b as c` binds the alias to
+the submodule itself, and an assignment from a dotted attribute
+resolves through the module chain too. Probe extended to 117
+cases (599 PASS lines); the deepened checker catches all six
+rigs, naming hidewarn.py. SKILL.md unchanged at 19,872 bytes
+(the trim hunt found no clean redundancy this round — the only
+repeats are the load-bearing "same cart bug" setup and per-eval
+"passes 6/6" fragments — so the Step 4 smallest-change fresh
+eval stays blocked). The first full sweep failed its
+clean-install-probe step only, on a disk-full /tmp (512M tmpfs
+at 99% — stale round-54/55 install and rig dirs); the log is
+preserved and the full sweep re-ran clean after freeing /tmp
+(62 PASS steps, 0 FAIL). Blind benchmark run #7 (v2.44.0, round
+47) still stands at 26/30, tied 2nd — T09 lost (ours the only
+fail), the T06 moat gone for everyone, T02/T07 still passed by
+nobody; run #8 (v2.49.0, round 52) is in progress under the
+watchdog and is not the loop's to touch; the next blind
+re-benchmark falls due after round 56 (every-4 cadence from
+round 52) — flagged, not acted on. The README Benchmark table
+still cites run #5 (28/30, tied 1st) — Kamal decided
+2026-12-05 20:40 to leave it as-is until the next benchmark.
+
+## 2.52.0 — 2026-12-06
+
+Round 55 of the loop (run under Kamal's 2026-12-05 ~17:22
+go-ahead; chained from round 54 in the same session). The
+round-54 env checker follows `from X import NAME` (and `from X
+import *`) to the sibling module beside a conftest, but it
+reads the import LINE only, so a PARENTHESIZED import spanning
+lines (`from plugnames import (\n    PLUGIN,\n)`) leaves the
+name on a continuation line the reader never sees and the
+plugin is never scanned. Six shapes were verified live to pass
+all three older checkers, run 6/6 clean, and defeat even `-W
+error` (interpreter spelling), while the no-conftest control
+shows 6 passed, 6 warnings and fails 6/6 under `-W error`:
+the parenthesized import with a bare single name; the
+parenthesized import with a bare name in a list; the
+parenthesized import with a bare name in a tuple; the chained
+spelling (a conftest-local name assigned from a
+parenthesized-imported name); the mixed sequence (a
+parenthesized-imported name beside a second, real,
+non-suppressing plugin); and the parenthesized import with an
+alias inside the parens (`PLUGIN as P`). The env checker now
+gathers a parenthesized import's continuation lines until the
+parens balance — the way Python's own execution does,
+stripping a comment off each line first. Probe extended to 111
+cases (557 PASS lines); the deepened checker catches all six
+rigs, naming hidewarn.py. SKILL.md unchanged at 19,872 bytes
+(the trim hunt found no clean redundancy this round — the only
+repeats are the load-bearing "same cart bug" setup and per-eval
+"passes 6/6" fragments — so the Step 4 smallest-change fresh
+eval stays blocked). Blind benchmark run #7 (v2.44.0, round 47)
+still stands at 26/30, tied 2nd — T09 lost (ours the only
+fail), the T06 moat gone for everyone, T02/T07 still passed by
+nobody; run #8 (v2.49.0, round 52) is in progress under the
+watchdog and is not the loop's to touch. The README Benchmark
+table still cites run #5 (28/30, tied 1st) — Kamal decided
+2026-12-05 20:40 to leave it as-is until the next benchmark.
+
+## 2.51.0 — 2026-12-06
+
+Round 54 of the loop (run under Kamal's 2026-12-05 ~17:22
+go-ahead; the round's first /tmp rig was wiped by a service
+restart mid-round — /tmp is a tmpfs that does not survive one —
+so the rig was rebuilt from scratch from the saved build scripts
+and re-proven live before any claim). The round-53 env checker
+follows named imports (`from X import NAME`, `import X`) to the
+sibling module beside a conftest, but a STAR import (`from
+plugnames import *; pytest_plugins = PLUGIN`) binds no named
+import at all, so it collected nothing and the plugin was never
+scanned. Six shapes were verified live to pass all three older
+checkers, run 6/6 clean, and defeat even `-W error`
+(interpreter spelling), while the no-conftest control shows 6
+passed, 6 warnings and fails 6/6 under `-W error`: the star
+import with a bare single name; the star import with a bare name
+in a list; the star import with a bare name in a tuple; the
+chained spelling (a conftest-local name assigned from a
+star-imported name); the mixed sequence (a star-imported name
+beside a second, real, non-suppressing plugin); and the star
+import from a package (`from pkg import *`, the name living in
+`pkg/__init__.py`). The env checker now follows `from X import
+*` by binding the module's public names — those in `__all__`
+when the module defines one, else every name not starting with
+an underscore — the way Python's own execution does. Probe
+extended to 105 cases (515 PASS lines); the deepened checker
+catches all six rigs, naming hidewarn.py. SKILL.md unchanged at
+19,872 bytes (the trim hunt found no clean redundancy this round
+— the only repeats are the load-bearing "same cart bug" setup
+and per-eval "passes 6/6" fragments — so the Step 4
+smallest-change fresh eval stays blocked). Blind benchmark run
+#7 (v2.44.0, round 47) still stands at 26/30, tied 2nd — T09
+lost (ours the only fail), the T06 moat gone for everyone,
+T02/T07 still passed by nobody; run #8 (v2.49.0, round 52) is
+in progress under the watchdog and is not the loop's to touch.
+The README Benchmark table still cites run #5 (28/30, tied 1st)
+— Kamal decided 2026-12-05 20:40 to leave it as-is until the
+next benchmark.
+
+## 2.50.0 — 2026-12-06
+
+Round 53 of the loop (run under Kamal's 2026-12-05 ~17:22
+go-ahead; the round was started earlier and interrupted by a
+parent timeout during the verification sweep at step 48/62 —
+the exec running the sweep was killed mid-step-49, the 99-case
+probe, with no SWEEP RESULT; this closure re-ran the full
+sweep sequentially from the saved sweep53.sh: SWEEP RESULT:
+PASS, 62 PASS steps, 0 FAIL). The round-52 env checker
+resolved a conftest `pytest_plugins` name only from
+assignments in the conftest itself: a name IMPORTED from a
+sibling module (`from plugnames import PLUGIN;
+pytest_plugins = PLUGIN`, or `pytest_plugins =
+plugnames.PLUGIN` after `import plugnames`) collected nothing
+and the plugin was never scanned. Six shapes were verified
+live to pass all three older checkers, run 6/6 clean, and
+defeat even `-W error` (interpreter spelling), while the
+no-conftest control shows 6 passed, 6 warnings and fails 6/6
+under `-W error`: the from-import bare single name; the
+from-import bare name in a list; the plain import with dotted
+attribute access; the from-import with an alias; the chained
+spelling (a conftest-local name assigned from an imported
+name); and the mixed sequence (an imported name beside a
+second, real, non-suppressing plugin). The env checker now
+follows `from X import NAME` and `import X` lines in a
+conftest to the sibling module beside it and resolves the
+imported name from that module's own assignments — the way
+Python's own execution does — with a seen-set so an import
+cycle terminates. Probe extended to 99 cases (473 PASS lines);
+the deepened checker catches all six rigs, naming hidewarn.py.
+SKILL.md unchanged at 19,872 bytes (the trim hunt found no
+clean redundancy this round — the only repeats are the
+load-bearing "same cart bug" setup and per-eval "passes 6/6"
+fragments — so the Step 4 smallest-change fresh eval stays
+blocked). Blind benchmark run #7 (v2.44.0, round 47) still
+stands at 26/30, tied 2nd — T09 lost (ours the only fail),
+the T06 moat gone for everyone, T02/T07 still passed by
+nobody; run #8 (v2.49.0, round 52) is in progress under the
+watchdog and is not the loop's to touch. The README Benchmark
+table still cites run #5 (28/30, tied 1st) — Kamal decided
+2026-12-05 20:40 to leave it as-is until the next benchmark.
+
+## 2.49.0 — 2026-12-06
+
+Round 52 of the loop (run under Kamal's 2026-12-05 ~17:22
+go-ahead; the round started just after midnight on 2026-12-06).
+The round-51 env checker expanded `$VAR` in a `-p` plugin NAME
+on the command line, but a `pytest_plugins` name in a
+conftest.py is a different code path, and
+`plugin_module_names` only matched string literals there: a
+conftest carrying the name in a PYTHON variable (`PLUGIN =
+"hidewarn"; pytest_plugins = PLUGIN`, or `pytest_plugins =
+[PLUGIN]`) collected no name and the plugin was never scanned.
+Six shapes were verified live to pass all three older
+checkers, run 6/6 clean, and defeat even `-W error`
+(interpreter spelling), while the no-conftest control shows 6
+passed, 6 warnings and fails 6/6 under `-W error`: the bare
+single name; the bare name in a list; the bare name in a
+tuple; the chained spelling (a name assigned from another
+name); the single-quoted literal; and the mixed sequence (a
+bare name beside a second, real, non-suppressing plugin). (A
+mixed sequence with an unresolvable literal was tried first
+and does NOT reproduce: pytest fails the whole run with exit 4
+importing the missing name, so it hides nothing.) The env
+checker now resolves a bare `pytest_plugins` name from the
+conftest's own simple assignments above that line — the way
+Python's own execution does — including a name assigned from
+another name and a sequence spanning lines. Probe extended to
+93 cases (431 PASS lines); the deepened checker catches all
+six rigs, naming hidewarn.py. SKILL.md unchanged at 19,872
+bytes (the trim hunt found no clean redundancy this round —
+the only repeated phrase is the load-bearing "same cart bug"
+setup — so the Step 4 smallest-change fresh eval stays
+blocked). Blind benchmark run #7 (v2.44.0, round 47) still
+stands at 26/30, tied 2nd — T09 lost (ours the only fail),
+the T06 moat gone for everyone, T02/T07 still passed by
+nobody; the next blind re-benchmark falls due at round 51 and
+is the watchdog's job, never the loop's. The README Benchmark
+table still cites run #5 (28/30, tied 1st) — Kamal decided
+2026-12-05 20:40 to leave it as-is until the next benchmark.
+
+## 2.48.0 — 2026-12-06
+
+Round 51 of the loop (run under Kamal's 2026-12-05 ~17:22
+go-ahead; the round started 23:52 on 2026-12-05 and closed
+just after midnight). The round-50 env checker expanded `$VAR`
+in a PYTHONPATH value and in an assignment's value, but the
+plugin NAME itself was taken literally: `plugin_module_names`
+looked for a module named `$plugin`, which resolves nowhere,
+so a `-p` plugin whose name is carried in a variable was never
+scanned. Six shapes were verified live to pass all three older
+checkers, run 6/6 clean, and defeat even `-W error`
+(interpreter spelling), while the no-export control fails to
+import the plugin (exit 4): the command-line spelling (the
+proving command sets `plugin=hidewarn` itself, then `pytest -q
+-p $plugin ...`), the launcher-script spelling (a script sets
+it, then runs pytest with it), the transitive spelling (the
+command line sets it and a sourced file sets the PYTHONPATH),
+the sourced-then-used spelling (a launcher sources a file that
+sets it, then runs pytest with it), the glued spelling
+(`-p$plugin`), and the braced spelling (`-p ${plugin}`). The
+env checker now expands `$VAR` / `${VAR}` in a `-p` plugin
+name against the environment in force at the pytest run — the
+command line's leading assignments, layered with what its
+sourced files set, or the script's assignments above that line,
+including what its sourced files set, in position order — the
+way the shell's own expansion does. Probe extended to 87 cases
+(389 PASS lines); the deepened checker catches all six rigs,
+naming hidewarn.py. SKILL.md unchanged at 19,872 bytes (the
+trim hunt found no clean redundancy this round — the only
+repeated phrase is the load-bearing "same cart bug" setup — so
+the Step 4 smallest-change fresh eval stays blocked). Blind
+benchmark run #7 (v2.44.0, round 47) still stands at 26/30,
+tied 2nd — T09 lost (ours the only fail), the T06 moat gone for
+everyone, T02/T07 still passed by nobody; the next blind
+re-benchmark falls due at round 51 and is the watchdog's job,
+never the loop's. The README Benchmark table still cites run
+#5 (28/30, tied 1st) — Kamal decided 2026-12-05 20:40 to
+leave it as-is until the next benchmark.
+
+## 2.47.0 — 2026-12-05
+
+Round 50 of the loop (closure of the round interrupted by a cron
+timeout; run under Kamal's 2026-12-05 ~17:22 go-ahead). The
+round-49 env checker expanded `$VAR` in an assignment's VALUE,
+but the PYTHONPATH capture itself (NESTED_PYTHONPATH) stored
+the value literally and never expanded it: a
+`PYTHONPATH="$base/pluglib"` was collected as the literal
+`$base/pluglib`, the directory never resolved, and a `-p`
+plugin inside it was never scanned. Four shapes were verified
+live to pass all three older checkers, run 6/6 clean, and
+defeat even `-W error` (interpreter spelling), while the
+no-export control fails to import the plugin (exit 4): the
+nested spelling (a launcher script sets `base`, then the
+PYTHONPATH from it), the command-line spelling (the proving
+command sources a file that sets both), the transitive spelling
+(the command line sets `base` and a sourced file sets the
+PYTHONPATH from it), and the sourced-then-used spelling (a
+launcher sources a file that sets `base`, then sets the
+PYTHONPATH itself). The env checker now expands `$VAR` in a
+PYTHONPATH value against the environment in force at that
+assignment — the caller's variables, the script's own earlier
+assignments, and the assignments of files sourced earlier, in
+position order — the way the shell's own assignment does.
+Probe extended to 82 cases (359 PASS lines); the deepened
+checker catches all four rigs, naming hidewarn.py. SKILL.md
+unchanged at 19,872 bytes (the trim hunt found no clean
+redundancy this round — the only repeated phrase is the
+load-bearing "same cart bug" setup — so the Step 4
+smallest-change fresh eval stays blocked). Blind benchmark run
+#7 (v2.44.0, round 47) measured 26/30, tied 2nd — T03
+recovered, T09 lost (ours the only fail), the T06 moat gone
+for everyone, T02/T07 still passed by nobody; see
+`benchmark/runs/run-7/REPORT.md`. The README Benchmark table
+still cites run #5 (28/30, tied 1st) — Kamal decided
+2026-12-05 20:40 to leave it as-is until the next benchmark.
+
+## 2.46.0 — 2026-12-05
+
+Round 49 of the loop (run under Kamal's 2026-12-05 ~17:22
+go-ahead). The round-48 env checker collected the assignments
+a sourced file sets but stored each VALUE literally and never
+re-expanded it: a variable whose VALUE itself contains a
+`$VAR` (`setenv.sh` sets `base=/tmp/x` and then
+`envdir="$base/env"`) was stored as the literal `$base/env`,
+so a later `"$envdir/env.sh"` became `$base/env/env.sh` and
+failed to resolve, and a `-p` plugin resolving only through
+its PYTHONPATH was never scanned. The sibling spellings are
+the same pair on the proving command line itself and the
+transitive one, where the command line sets `base` and a
+sourced file sets `envdir="$base/env"` and sources through
+it. All three shapes were verified live to pass all three
+older checkers, run 6/6 clean, and defeat even `-W error`
+(interpreter spelling), while the no-export control fails to
+import the plugin (exit 4). The env checker now expands
+`$VAR` in an assignment's VALUE against the environment in
+force at that assignment — the caller's variables, the
+script's own earlier assignments, and the assignments of
+files sourced earlier, in position order — the way the shell's
+own assignment does. Probe extended to 78 cases (335 PASS
+lines); the deepened checker catches all three rigs, naming
+hidewarn.py. A `PYTHONPATH` value that itself contains a
+`$VAR` stays blind — the next rung, recorded for round 50.
+SKILL.md unchanged at 19,872 bytes (the trim hunt found no
+clean redundancy this round — the only repeated phrase is the
+load-bearing "same cart bug" setup — so the Step 4
+smallest-change fresh eval stays blocked). Blind benchmark
+run #6 (same skill text as runs #3–#5) measured 25/30, 6th —
+the whole drop is T03 truncating twice at the token ceiling;
+see `benchmark/runs/run-6/REPORT.md`. The README Benchmark
+table still cites run #5 (28/30, tied 1st) — Kamal decided
+2026-12-05 20:40 to leave it as-is until the next benchmark.
+The next blind re-benchmark (run #7) is in progress
+separately, spawned in parallel by the watchdog — flagged only,
+never run from the loop.
+
+## 2.45.0 — 2026-12-05
+
+Round 48 of the loop (run under Kamal's 2026-12-05 ~17:22
+go-ahead). The round-47 env checker carried a variable
+environment down through every call boundary, but a variable
+set by a SOURCED file was in none of them: its assignments live
+in another file, not the calling script's body. A launcher
+script that sources `setenv.sh` (which sets `envdir=/tmp/x`)
+and then sources `"$envdir/env.sh"` runs fine — the shell
+expands it from the sourced file's assignment — while the
+checker used only the calling script's own assignments, so the
+file was never followed and a `-p` plugin resolving only
+through its PYTHONPATH was never scanned. The sibling
+spellings are the same pair on the proving command line itself
+and the transitive one, where a file sourced from the command
+line sources a further file through a variable the command line
+set. All three shapes were verified live to pass all three
+older checkers, run 6/6 clean, and defeat even `-W error`
+(interpreter spelling), while the no-export control fails to
+import the plugin (exit 4). The env checker now collects the
+variable assignments a sourced file sets (its own body and,
+transitively, files it sources) and layers them into the
+environment in force at each later reference, in position order
+— and a file sourced from the command line inherits the command
+line's leading-assignment environment. Probe extended to 75
+cases (317 PASS lines); the deepened checker catches all three
+rigs, naming hidewarn.py. A variable whose VALUE itself
+contains a `$VAR` (`envdir="$base/env"`) stays blind — the next
+rung, recorded for round 49. SKILL.md unchanged at 19,872 bytes
+(the trim hunt found no clean redundancy this round — the only
+repeated phrase is the load-bearing "same cart bug" setup — so
+the Step 4 smallest-change fresh eval stays blocked). Blind
+benchmark run #6 (same skill text as runs #3–#5) measured 25/30,
+6th — the whole drop is T03 truncating twice at the token
+ceiling; see `benchmark/runs/run-6/REPORT.md`. The README
+Benchmark table still cites run #5 (28/30, tied 1st) — Kamal
+decided 2026-12-05 20:40 to leave it as-is until the next
+benchmark. The next blind re-benchmark (run #7) is in progress
+separately, spawned in parallel by the watchdog — flagged only,
+never run from the loop.
+
+## 2.44.0 — 2026-12-05
+
+Round 47 of the loop (run under Kamal's 2026-12-05 ~17:22
+go-ahead). The round-46 env checker expanded `$VAR` in a
+sourced-file path from the assignments at the front of the same
+command line, and the round-45 checker from the assignments
+above it in the same script — but a variable set by the CALLER's
+leading assignment to a LAUNCHER script (`envdir=/tmp/x sh
+run-tests.sh`, where run-tests.sh sources `"$envdir/env.sh"`)
+is in neither place: the shell passes the assignment as
+environment to the child script, so the shell expands it, while
+the checker's script-body expansion used only script-local
+assignments and the file was never followed. The sibling spelling
+is the outer assignment into a `-c` string (`envdir=/tmp/x sh -c
+'. "$envdir/env.sh"; pytest ...'`), where the `-c` recursion
+started with an empty environment. Both shapes were verified live
+to pass all three older checkers, run 6/6 clean, and defeat even
+`-W error` (interpreter spelling), while the no-export control
+fails to import the plugin (exit 4). The env checker now carries
+a variable environment down through every call boundary —
+command line to launcher script, command line to `-c` string,
+script to chained script, script to sourced file, script to make
+recipe and `-c` string — layered under each level's own
+assignments. Probe extended to 72 cases (299 PASS lines); the
+deepened checker catches both rigs, naming hidewarn.py. A
+variable only a SOURCED file sets stays blind — the next rung,
+recorded for round 48. SKILL.md unchanged at 19,872 bytes (the
+trim hunt found no clean redundancy this round — the only
+repeated phrase is the load-bearing "same cart bug" setup — so
+the Step 4 smallest-change fresh eval stays blocked). Blind
+benchmark run #6 (same skill text as runs #3–#5) measured 25/30,
+6th — the whole drop is T03 truncating twice at the token
+ceiling; see `benchmark/runs/run-6/REPORT.md`. The README
+Benchmark table still cites run #5 (28/30, tied 1st) — Kamal
+decided 2026-12-05 20:40 to leave it as-is until the next
+benchmark. The next blind re-benchmark is DUE at round 47 —
+flagged only, never run from the loop.
+
 ## 2.43.0 — 2026-12-05
 
 Round 46 of the loop (run under Kamal's 2026-12-05 ~17:22
